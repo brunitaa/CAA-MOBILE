@@ -5,6 +5,5 @@ export const predictPictograms = async (inputText, speakerId) => {
     text: inputText,
     speaker_id: speakerId,
   });
-  console.log(response.data);
   return response.data;
 };

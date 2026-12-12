@@ -19,7 +19,6 @@ export const SentenceProvider = ({ children }) => {
 
       const res = await createSentenceRequest(payload);
       setSentences((prev) => [...prev, res.data]);
-      console.log("Frase registrada en backend:", res.data);
       return res.data;
     } catch (err) {
       console.error("Error al crear la frase:", err.response?.data || err);

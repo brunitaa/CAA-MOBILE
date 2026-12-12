@@ -113,16 +113,13 @@ const SpeakerBoardScreen = () => {
     const pictogramIds = currentPhrase.map((p) => p.id);
 
     speakInSpanish(telegraphicText);
-    console.log("HHHHHHHH");
-    console.log(pictogramIds);
 
     try {
-      const res = await createSentence(
+      await createSentence(
         selectedSpeaker.id,
         pictogramIds,
         telegraphicText
       );
-      console.log("Frase guardada:", res);
     } catch (err) {
       console.error("Error al guardar frase:", err);
     }
