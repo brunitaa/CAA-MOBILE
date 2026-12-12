@@ -1,25 +1,21 @@
 import axios from "axios";
-import * as SecureStore from "expo-secure-store";
 
 const api = axios.create({
-  baseURL: "",
-  withCredentials: true,
-  timeout: 5000,
+  baseURL: "http://172.20.10.3:4000/api",
+  timeout: 15000,
 });
 
-api.interceptors.request.use(
-  async (config) => {
-    try {
-      const token = await SecureStore.getItemAsync("caregiverToken");
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-    } catch (error) {
-      console.warn("Error obteniendo token:", error);
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response) {
+      return Promise.reject(error.response.data);
+    } else if (error.request) {
+      return Promise.reject({ message: "No hay respuesta del servidor" });
+    } else {
+      return Promise.reject({ message: error.message });
     }
-    return config;
-  },
-  (error) => Promise.reject(error)
+  }
 );
 
 export default api;

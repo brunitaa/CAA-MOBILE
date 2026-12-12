@@ -1,5 +1,5 @@
 import * as Speech from "expo-speech";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import {
   FlatList,
   ScrollView,
@@ -70,6 +70,9 @@ const SpeakerBoardScreen = () => {
     Speech.speak(text, options);
   };
 
+  // Identifica la última predicción pedida: una respuesta lenta de una frase anterior no debe pisar a la actual
+  const lastPredictionRequest = useRef(0);
+
   const addPictogramToPhrase = async (pictogram) => {
     const newPhrase = [...currentPhrase, pictogram];
     setCurrentPhrase(newPhrase);
@@ -77,8 +80,10 @@ const SpeakerBoardScreen = () => {
     const text = newPhrase.map((p) => p.name).join(" ");
     speakInSpanish(text);
 
+    const requestId = ++lastPredictionRequest.current;
     try {
       const result = await predictPictograms(text, selectedSpeaker.id);
+      if (requestId !== lastPredictionRequest.current) return; // llegó tarde: ya hay una frase más reciente
 
       if (result?.predictions) {
         setSuggestedPictograms(result.predictions);
