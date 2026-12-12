@@ -3,19 +3,18 @@ import {
   PictogramService,
   createPictogramRequest,
 } from "../services/pictogramService";
+import { SERVER_URL } from "../constants/server";
 import { CaregiverContext } from "./caregiverContext";
 import { SelectedSpeakerContext } from "./selectedSpeakerContext";
 
 export const PictogramContext = createContext();
-
-const BACKEND_URL = "http://192.168.0.30:4000";
 
 const attachImageUrl = (pictogram) => {
   const primaryPos = pictogram.pictogramPos?.find((p) => p.isPrimary);
   return {
     ...pictogram,
     imageUrl: pictogram.image?.url
-      ? `${BACKEND_URL}${pictogram.image.url}`
+      ? `${SERVER_URL}${pictogram.image.url}`
       : undefined,
     posName: primaryPos?.pos?.name ?? null,
   };

@@ -10,7 +10,9 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    npm install
    ```
 
-2. Start the app
+2. Set the backend address: copy `.env.example` to `.env.local` (ignored by Git) and edit it. For EAS builds, define `EXPO_PUBLIC_SERVER_URL` in the build environment instead.
+
+3. Start the app
 
    ```bash
    npx expo start

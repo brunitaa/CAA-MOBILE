@@ -1,8 +1,9 @@
 import axios from "axios";
+import { SERVER_URL } from "../constants/server";
 import { getCaregiverToken, getSpeakerToken } from "../utils/tokenStorage";
 
 const api = axios.create({
-  baseURL: "http://192.168.0.30:4000/api",
+  baseURL: `${SERVER_URL}/api`,
   timeout: 15000,
 });
 
