@@ -1,193 +1,167 @@
-import { usePathname, useRouter } from "expo-router";
-import { useContext, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useContext, useState } from "react";
+import { Alert, FlatList, StyleSheet, Text, View } from "react-native";
 import GridCard from "../../components/gridCard";
+import {
+  Button,
+  Chip,
+  EmptyState,
+  Loading,
+  Message,
+  Screen,
+  SearchField,
+  text,
+} from "../../components/ui/kit";
 import { useGrid } from "../../context/gridContext";
-import { useSelectedGrid } from "../../context/selectedGridContext";
 import { SelectedSpeakerContext } from "../../context/selectedSpeakerContext";
 
 export default function GridLibraryScreen() {
   const router = useRouter();
   const { selectedSpeaker } = useContext(SelectedSpeakerContext);
-  const { grids, archivedGrids, loadGrids, restoreGrid, archiveGrid, loading } =
-    useGrid();
-  const { selectGrid } = useSelectedGrid();
-  const pathname = usePathname();
+  const {
+    grids,
+    archivedGrids,
+    loadGrids,
+    restoreGrid,
+    archiveGrid,
+    loading,
+    errors,
+  } = useGrid();
 
   const [showArchived, setShowArchived] = useState(false);
   const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    if (selectedSpeaker) {
-      loadGrids(selectedSpeaker);
-    }
-  }, [selectedSpeaker]);
-
-  useEffect(() => {
-    console.log("Ruta actual:", pathname);
-  }, [pathname]);
-
-  const handleRestore = (id) => {
-    Alert.alert("Restaurar Grid", "¿Deseas restaurar este grid?", [
-      { text: "Cancelar", style: "cancel" },
-      {
-        text: "Restaurar",
-        onPress: async () => {
-          try {
-            await restoreGrid(id);
-            Alert.alert("Éxito", "Grid restaurado correctamente.");
-          } catch (err) {
-            console.error(err);
-            Alert.alert("Error", "No se pudo restaurar el grid.");
-          }
-        },
-      },
-    ]);
-  };
-
-  const handleArchive = (id) => {
-    Alert.alert("Archivar Grid", "¿Deseas archivar este grid?", [
-      { text: "Cancelar", style: "cancel" },
-      {
-        text: "Archivar",
-        onPress: async () => {
-          try {
-            await archiveGrid(id);
-            Alert.alert("Éxito", "Grid archivado correctamente.");
-          } catch (err) {
-            console.error(err);
-            Alert.alert("Error", "No se pudo archivar el grid.");
-          }
-        },
-      },
-    ]);
-  };
-
-  // Filtrado por buscador
-  const gridsToShow = (showArchived ? archivedGrids : grids).filter((g) =>
-    g.name.toLowerCase().includes(search.toLowerCase())
+  useFocusEffect(
+    useCallback(() => {
+      if (selectedSpeaker) loadGrids(selectedSpeaker);
+    }, [selectedSpeaker])
   );
 
-  if (loading) {
+  if (!selectedSpeaker) {
     return (
-      <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#2563EB" />
-      </View>
+      <Screen title="Tableros" tab>
+        <EmptyState
+          icon="family"
+          title="Elige una persona"
+          text="Cada persona tiene sus propios tableros."
+        >
+          <Button
+            variant="primary"
+            label="Ver personas"
+            onPress={() => router.push("/caregiver/speaker-selection")}
+          />
+        </EmptyState>
+      </Screen>
     );
   }
 
-  return (
-    <View style={styles.container}>
-      {/* Buscador y toggle */}
-      <View style={styles.header}>
-        <Text style={styles.title}>
-          {showArchived ? "Grids Archivados" : "Biblioteca de Grids"}
-        </Text>
+  const confirm = (title, message, label, action, failure) =>
+    Alert.alert(title, message, [
+      { text: "Cancelar", style: "cancel" },
+      {
+        text: label,
+        onPress: async () => {
+          try {
+            await action();
+          } catch (err) {
+            Alert.alert("Error", err?.message || failure);
+          }
+        },
+      },
+    ]);
 
-        <TextInput
-          placeholder="Buscar grids..."
+  const handleArchive = (grid) =>
+    confirm(
+      "Archivar tablero",
+      `¿Quieres archivar «${grid.name}»? Podrás restaurarlo después.`,
+      "Archivar",
+      () => archiveGrid(grid.id),
+      "No se pudo archivar el tablero."
+    );
+
+  const handleRestore = (grid) =>
+    confirm(
+      "Restaurar tablero",
+      `¿Quieres restaurar «${grid.name}»?`,
+      "Restaurar",
+      async () => {
+        await restoreGrid(grid.id);
+        await loadGrids(selectedSpeaker);
+      },
+      "No se pudo restaurar el tablero."
+    );
+
+  const source = showArchived ? archivedGrids : grids;
+  const visible = source.filter((grid) =>
+    grid.name.toLowerCase().includes(search.trim().toLowerCase())
+  );
+
+  return (
+    <Screen title="Tableros" subtitle={selectedSpeaker.username} tab>
+      <View style={styles.tools}>
+        <SearchField
+          placeholder="Buscar tableros"
           value={search}
           onChangeText={setSearch}
-          style={styles.searchInput}
         />
-
-        <TouchableOpacity onPress={() => setShowArchived(!showArchived)}>
-          <Text style={styles.toggleButton}>
-            {showArchived ? "Ver Activos" : "Ver Archivados"}
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.filters}>
+          <Chip
+            label="Activos"
+            selected={!showArchived}
+            onPress={() => setShowArchived(false)}
+          />
+          <Chip
+            label="Archivados"
+            selected={showArchived}
+            onPress={() => setShowArchived(true)}
+          />
+        </View>
+        <Message>{errors[0]}</Message>
       </View>
 
-      {/* Lista de grids */}
-      <FlatList
-        data={gridsToShow}
-        keyExtractor={(item) => item.id.toString()}
-        numColumns={2}
-        renderItem={({ item, index }) => (
-          <GridCard
-            grid={item}
-            index={index}
-            onRestore={showArchived ? handleRestore : null}
-            onArchive={!showArchived ? handleArchive : null}
-            showArchived={showArchived}
-          />
-        )}
-        contentContainerStyle={{ paddingBottom: 100 }}
-        ListEmptyComponent={
-          <Text style={styles.emptyText}>No hay grids disponibles</Text>
-        }
-      />
+      {loading && !source.length ? (
+        <Loading label="Cargando tableros…" />
+      ) : (
+        <FlatList
+          data={visible}
+          keyExtractor={(item) => item.id.toString()}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.list}
+          renderItem={({ item }) => (
+            <GridCard
+              grid={item}
+              onRestore={showArchived ? handleRestore : undefined}
+              onArchive={handleArchive}
+            />
+          )}
+          ListEmptyComponent={
+            <Text style={[text.muted, styles.empty]}>
+              {search
+                ? "Ningún tablero coincide con la búsqueda."
+                : showArchived
+                ? "No hay tableros archivados."
+                : "Aún no hay tableros. Crea el primero."}
+            </Text>
+          }
+        />
+      )}
 
-      {/* Botón flotante */}
-      <TouchableOpacity
-        style={styles.floatingButton}
-        onPress={() => router.push("/create-grid")}
-      >
-        <Text style={styles.floatingButtonText}>+</Text>
-      </TouchableOpacity>
-    </View>
+      <View style={styles.bottom}>
+        <Button
+          variant="primary"
+          icon="plus"
+          label="Crear tablero"
+          onPress={() => router.push("/create-grid")}
+        />
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#E0F2FE", padding: 16 },
-  loaderContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
-  header: { marginBottom: 16 },
-  title: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#0F172A",
-    marginBottom: 8,
-  },
-  toggleButton: {
-    fontSize: 14,
-    color: "#2563EB",
-    fontWeight: "500",
-    marginTop: 8,
-  },
-  searchInput: {
-    height: 44,
-    borderColor: "#CBD5E1",
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    backgroundColor: "#fff",
-    marginBottom: 8,
-  },
-  emptyText: {
-    textAlign: "center",
-    marginTop: 40,
-    fontSize: 16,
-    color: "#64748B",
-  },
-  floatingButton: {
-    position: "absolute",
-    right: 20,
-    bottom: 20,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: "#2563EB",
-    justifyContent: "center",
-    alignItems: "center",
-    elevation: 5,
-    shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowOffset: { width: 0, height: 5 },
-    shadowRadius: 6,
-  },
-  floatingButtonText: {
-    color: "#fff",
-    fontSize: 32,
-    fontWeight: "bold",
-  },
+  tools: { gap: 10, paddingHorizontal: 16, paddingTop: 12 },
+  filters: { flexDirection: "row", gap: 8 },
+  list: { gap: 10, padding: 16 },
+  empty: { paddingVertical: 32, textAlign: "center" },
+  bottom: { paddingHorizontal: 16, paddingVertical: 10 },
 });

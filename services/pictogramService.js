@@ -83,10 +83,10 @@ export class PictogramService {
   }
 }
 
-export const createPictogramRequest = async (formData) => {
-  console.log("API: enviando pictograma...");
-  console.log(formData);
-  return api.post("/pictograms/create", formData, {
-    headers: { "Content-Type": "multipart/form-data" },
+export const createPictogramRequest = async (formData, token) =>
+  api.post("/pictograms/create", formData, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "multipart/form-data",
+    },
   });
-};

@@ -1,227 +1,188 @@
-import { useContext, useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useContext, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import Icon from "../../components/ui/icon";
 import {
-  Dimensions,
-  Image,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+  Button,
+  Card,
+  EmptyState,
+  Loading,
+  Screen,
+  text,
+} from "../../components/ui/kit";
+import { palette } from "../../constants/theme";
 import { SelectedSpeakerContext } from "../../context/selectedSpeakerContext";
 import { SpeakerContext } from "../../context/speakerContext";
 
-const { width } = Dimensions.get("window");
+const genderLabels = { male: "Masculino", female: "Femenino", other: "Otro" };
 
-export default function SpeakerDashboardScreen({ route }) {
-  const { stats, statsLoading, getSpeakerStats } = useContext(SpeakerContext);
-  const { selectedSpeaker, setSelectedSpeaker } = useContext(
-    SelectedSpeakerContext
-  );
-
-  const [localStats, setLocalStats] = useState(null);
-
-  // Si se pasa speakerId por params, lo priorizamos
-  const routeSpeakerId = route?.params?.speakerId;
-  const currentSpeakerId = routeSpeakerId || selectedSpeaker?.id;
-
-  // Cargar stats cuando cambia el speaker
-  useEffect(() => {
-    if (!currentSpeakerId) return;
-
-    const fetchStats = async () => {
-      const res = await getSpeakerStats(currentSpeakerId);
-      if (res?.success) {
-        setLocalStats(res.stats);
-        // Guardar como speaker seleccionado en contexto si no está ya
-        if (!selectedSpeaker || selectedSpeaker.id !== currentSpeakerId) {
-          setSelectedSpeaker(res.stats);
-        }
-      }
-    };
-
-    fetchStats();
-  }, [currentSpeakerId]);
-
-  // Actualizar localStats si cambia stats global del contexto
-  useEffect(() => {
-    if (stats && selectedSpeaker && stats.id === selectedSpeaker.id) {
-      setLocalStats(stats);
-    }
-  }, [stats]);
-
-  if (!currentSpeakerId || statsLoading || !localStats) {
-    return (
-      <View style={styles.centered}>
-        <Text style={styles.loadingText}>Cargando estadísticas...</Text>
-      </View>
-    );
-  }
-
-  const s = localStats;
-
+function Metric({ icon, label, value }) {
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.scrollContent}
-      showsVerticalScrollIndicator={false}
+    <View
+      accessible
+      accessibilityLabel={`${label}: ${value}`}
+      style={styles.metric}
     >
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.appName}>CAA App</Text>
-        <View style={styles.profileButton}>
-          <Text style={styles.profileText}>Perfil</Text>
-        </View>
-      </View>
-
-      {/* Información general */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Información del usuario</Text>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Nombre de usuario:</Text>
-          <Text style={styles.infoValue}>{s.username}</Text>
-        </View>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Edad:</Text>
-          <Text style={styles.infoValue}>{s.age} años</Text>
-        </View>
-        <View style={styles.infoRow}>
-          <Text style={styles.infoLabel}>Género:</Text>
-          <Text style={styles.infoValue}>
-            {s.gender === "male"
-              ? "Masculino"
-              : s.gender === "female"
-              ? "Femenino"
-              : "Otro"}
-          </Text>
-        </View>
-      </View>
-
-      {/* Métricas generales */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Resumen de uso</Text>
-        <StatItem
-          label="Tableros creados"
-          value={s.gridsCount}
-          color="#3B82F6"
-        />
-        <StatItem
-          label="Pictogramas usados"
-          value={s.pictogramsCount}
-          color="#10B981"
-        />
-        <StatItem
-          label="Sesiones realizadas"
-          value={s.sessionsCount}
-          color="#F59E0B"
-        />
-      </View>
-
-      {/* Estadísticas adicionales */}
-      {s.statistics && (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Estadísticas adicionales</Text>
-          {Object.entries(s.statistics).map(([key, value]) => (
-            <View key={key} style={styles.infoRow}>
-              <Text style={styles.infoLabel}>{key}:</Text>
-              <Text style={styles.infoValue}>{value}</Text>
-            </View>
-          ))}
-        </View>
-      )}
-
-      {/* Imagen o gráfico */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Visualización</Text>
-        <View style={styles.imagePlaceholder}>
-          <Image
-            source={require("../../assets/images/icon.png")}
-            style={styles.placeholderImage}
-          />
-          <Text style={styles.placeholderText}>
-            Próximamente: gráficos de progreso
-          </Text>
-        </View>
-      </View>
-    </ScrollView>
-  );
-}
-
-function StatItem({ label, value, color }) {
-  return (
-    <View style={styles.statItem}>
-      <View style={[styles.dot, { backgroundColor: color }]} />
-      <Text style={styles.statLabel}>{label}:</Text>
-      <Text style={styles.statValue}>{value}</Text>
+      <Icon name={icon} color={palette.primary} />
+      <Text style={styles.metricValue}>{value}</Text>
+      <Text style={[text.muted, { textAlign: "center" }]}>{label}</Text>
     </View>
   );
 }
 
+function Row({ label, value }) {
+  return (
+    <View style={styles.row}>
+      <Text style={text.muted}>{label}</Text>
+      <Text style={styles.rowValue}>{value}</Text>
+    </View>
+  );
+}
+
+export default function SpeakerDashboardScreen() {
+  const router = useRouter();
+  const { getSpeakerStats } = useContext(SpeakerContext);
+  const { selectedSpeaker } = useContext(SelectedSpeakerContext);
+  const speakerId = selectedSpeaker?.id;
+
+  const [stats, setStats] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  const fetchStats = async (isActive = () => true) => {
+    if (!speakerId) return;
+    setFailed(false);
+    const res = await getSpeakerStats(speakerId);
+    if (!isActive()) return;
+    if (res.success) setStats(res.stats);
+    else setFailed(true);
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      fetchStats(() => active);
+      return () => {
+        active = false;
+      };
+    }, [speakerId])
+  );
+
+  if (!speakerId) {
+    return (
+      <Screen title="Resumen" tab>
+        <EmptyState
+          icon="family"
+          title="Elige una persona"
+          text="Aquí verás su actividad con los tableros."
+        >
+          <Button
+            variant="primary"
+            label="Ver personas"
+            onPress={() => router.push("/caregiver/speaker-selection")}
+          />
+        </EmptyState>
+      </Screen>
+    );
+  }
+
+  // Al cambiar de persona no se muestran los datos de la anterior
+  const current = stats?.id === speakerId ? stats : null;
+
+  if (!current) {
+    return (
+      <Screen title="Resumen" subtitle={selectedSpeaker.username} tab>
+        {failed ? (
+          <EmptyState
+            icon="chart"
+            title="No pudimos cargar el resumen"
+            text="Revisa la conexión y vuelve a intentarlo."
+          >
+            <Button
+              variant="primary"
+              label="Reintentar"
+              onPress={() => fetchStats()}
+            />
+          </EmptyState>
+        ) : (
+          <Loading label="Cargando resumen…" />
+        )}
+      </Screen>
+    );
+  }
+
+  const usage = current.statistics;
+
+  return (
+    <Screen title="Resumen" subtitle={current.username} tab scroll>
+      <View style={styles.metrics}>
+        <Metric icon="boards" label="Tableros" value={current.gridsCount} />
+        <Metric
+          icon="grid"
+          label="Pictogramas propios"
+          value={current.pictogramsCount}
+        />
+        <Metric icon="user" label="Sesiones" value={current.sessionsCount} />
+      </View>
+
+      <Card title="Datos de la persona">
+        <Row label="Nombre" value={current.username} />
+        <Row
+          label="Edad"
+          value={current.age ? `${current.age} años` : "Sin indicar"}
+        />
+        <Row
+          label="Género"
+          value={genderLabels[current.gender] ?? "Sin indicar"}
+        />
+      </Card>
+
+      {usage ? (
+        <Card title="Uso del tablero">
+          <Row label="Frases creadas" value={usage.totalSentences} />
+          <Row label="Pictogramas usados" value={usage.totalPictogramsUsed} />
+          {usage.lastActive ? (
+            <Row
+              label="Última actividad"
+              value={new Date(usage.lastActive).toLocaleDateString("es-ES")}
+            />
+          ) : null}
+        </Card>
+      ) : null}
+
+      <Button
+        variant="primary"
+        icon="grid"
+        label="Abrir el tablero"
+        onPress={() => router.push("/account-selection")}
+      />
+    </Screen>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F9FAFB" },
-  scrollContent: { padding: 16, paddingBottom: 100 },
-  centered: { flex: 1, alignItems: "center", justifyContent: "center" },
-  loadingText: { fontSize: 16, color: "#6B7280" },
-  header: {
+  metrics: { flexDirection: "row", gap: 10 },
+  metric: {
+    flex: 1,
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: palette.softBorder,
+    backgroundColor: palette.soft,
+  },
+  metricValue: { fontSize: 26, fontWeight: "800", color: palette.text },
+  row: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 12,
+    gap: 16,
   },
-  appName: { fontSize: 24, fontWeight: "bold", color: "#111827" },
-  profileButton: {
-    backgroundColor: "#9CA3AF",
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    opacity: 0.7,
+  rowValue: {
+    flexShrink: 1,
+    fontSize: 15,
+    fontWeight: "700",
+    textAlign: "right",
+    color: palette.text,
   },
-  profileText: { color: "white", fontSize: 14 },
-  card: {
-    backgroundColor: "white",
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    marginBottom: 10,
-    color: "#111827",
-  },
-  infoRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 8,
-  },
-  infoLabel: { fontSize: 14, color: "#6B7280" },
-  infoValue: { fontSize: 14, color: "#111827", fontWeight: "500" },
-  statItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginRight: 8,
-  },
-  statLabel: { fontSize: 14, color: "#6B7280", flex: 1 },
-  statValue: { fontSize: 14, color: "#111827", fontWeight: "500" },
-  imagePlaceholder: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 20,
-  },
-  placeholderImage: {
-    width: width * 0.5,
-    height: width * 0.3,
-    resizeMode: "contain",
-    marginBottom: 8,
-  },
-  placeholderText: { color: "#9CA3AF", fontSize: 12 },
 });

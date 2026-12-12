@@ -37,13 +37,10 @@ export const GridProvider = ({ children }) => {
       setGrids(Array.isArray(all) ? all : []);
 
       const archived = await getArchivedGridsRequest(selectedSpeaker);
-      const archivedList = archived?.data ?? [];
-      console.log("Grids archivados cargados:", archivedList.length);
-
-      setArchivedGrids(Array.isArray(archivedList) ? archivedList : []);
+      setArchivedGrids(Array.isArray(archived) ? archived : []);
     } catch (err) {
-      console.error("Error cargando grids:", err.message, err.response?.data);
-      setErrors([err.response?.data?.message || "Error al cargar grids"]);
+      console.error("Error cargando grids:", err.message);
+      setErrors([err.message || "No se pudieron cargar los tableros"]);
       setGrids([]);
       setArchivedGrids([]);
     } finally {

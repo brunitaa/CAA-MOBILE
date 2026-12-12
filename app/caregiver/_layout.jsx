@@ -1,91 +1,53 @@
-import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { Dimensions, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Icon from "../../components/ui/icon";
+import { palette } from "../../constants/theme";
+
+const tabs = [
+  { name: "pictograms", title: "Pictogramas", icon: "grid" },
+  { name: "grids", title: "Tableros", icon: "boards" },
+  { name: "speaker-stats", title: "Resumen", icon: "chart" },
+  { name: "speaker-selection", title: "Personas", icon: "family" },
+  { name: "profile", title: "Perfil", icon: "user" },
+];
 
 export default function CaregiverLayout() {
   const insets = useSafeAreaInsets();
-  const { height: screenHeight } = Dimensions.get("window");
-
-  // Ajuste dinámico del tamaño de iconos y etiquetas
-  const isAndroid = Platform.OS === "android";
-  const iconSize = isAndroid ? (screenHeight > 700 ? 28 : 24) : 24;
-  const labelFontSize = isAndroid ? (screenHeight > 700 ? 14 : 12) : 12;
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarActiveTintColor: palette.softText,
+        tabBarInactiveTintColor: "#504762",
+        tabBarActiveBackgroundColor: palette.soft,
+        tabBarItemStyle: {
+          paddingHorizontal: 0,
+          marginVertical: 5,
+          borderRadius: 12,
+          overflow: "hidden",
+        },
         tabBarStyle: {
-          backgroundColor: "#fff",
-          height: 60 + insets.bottom, // altura + safe area
-          borderTopWidth: 0.3,
-          borderTopColor: "#ddd",
-          paddingBottom: insets.bottom, // importante
+          height: 66 + insets.bottom,
+          paddingBottom: insets.bottom,
+          backgroundColor: palette.surface,
+          borderTopWidth: 1,
+          borderTopColor: palette.border,
         },
-        tabBarLabelStyle: {
-          fontSize: labelFontSize,
-          marginBottom: 4,
-        },
+        tabBarLabelPosition: "below-icon",
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
       }}
     >
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: "Perfil",
-          tabBarIcon: ({ color }) => (
-            <Ionicons
-              name="person-circle-outline"
-              size={iconSize}
-              color={color}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="pictograms"
-        options={{
-          title: "Pictogramas",
-          tabBarIcon: ({ color }) => (
-            <Ionicons name="images-outline" size={iconSize} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="grids"
-        options={{
-          title: "Tableros",
-          tabBarIcon: ({ color }) => (
-            <Ionicons name="grid-outline" size={iconSize} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="speaker-stats"
-        options={{
-          title: "Dashboard",
-          tabBarIcon: ({ color }) => (
-            <Ionicons
-              name="stats-chart-outline"
-              size={iconSize}
-              color={color}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="speaker-selection"
-        options={{
-          title: "Speakers",
-          tabBarIcon: ({ color }) => (
-            <Ionicons
-              name="stats-chart-outline"
-              size={iconSize}
-              color={color}
-            />
-          ),
-        }}
-      />
+      {tabs.map(({ name, title, icon }) => (
+        <Tabs.Screen
+          key={name}
+          name={name}
+          options={{
+            title,
+            tabBarIcon: ({ color }) => <Icon name={icon} color={color} />,
+          }}
+        />
+      ))}
     </Tabs>
   );
 }

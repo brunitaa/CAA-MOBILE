@@ -5,7 +5,7 @@
 
 import { Platform } from 'react-native';
 
-const tintColorLight = '#0a7ea4';
+const tintColorLight = '#5b3fb0';
 const tintColorDark = '#fff';
 
 export const Colors = {
@@ -51,3 +51,61 @@ export const Fonts = Platform.select({
     mono: "SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
   },
 });
+
+/** Colores del diseño de Expresarte (Figma). */
+export const palette = {
+  primary: '#5b3fb0',
+  primaryPressed: '#4b3297',
+  accent: '#6b4ac5',
+  soft: '#eee8f8',
+  softBorder: '#d7caeb',
+  softText: '#50358c',
+  link: '#533593',
+  background: '#f7f6fa',
+  surface: '#ffffff',
+  surfaceMuted: '#f7f5fb',
+  tray: '#faf8fd',
+  text: '#242139',
+  textMuted: '#554d66',
+  textButton: '#3d3555',
+  border: '#e1d9ee',
+  fieldBorder: '#a79ab9',
+  dashed: '#ad99ce',
+  disabled: '#eee8f8',
+  disabledText: '#534368',
+  danger: '#84344f',
+  warning: '#fff1c0',
+  backdrop: 'rgba(34, 26, 63, 0.45)',
+};
+
+/** Colores por categoría gramatical. */
+export const tones = {
+  pronoun: { label: 'Pronombres', background: '#fff1c0', border: '#edda94' },
+  verb: { label: 'Verbos', background: '#dcf2e3', border: '#b9dec6' },
+  noun: { label: 'Sustantivos', background: '#ffead6', border: '#efcfad' },
+  adjective: { label: 'Adjetivos y adverbios', background: '#e4edff', border: '#c4d3f3' },
+  social: { label: 'Palabras sociales', background: '#f9e1ee', border: '#ebc4db' },
+  link: { label: 'Conectores', background: '#ede5fc', border: '#d9c9f3' },
+};
+
+const neutralTone = { label: 'Sin categoría', background: '#f2eff7', border: '#ddd6e8' };
+
+const tonePrefixes: [string, keyof typeof tones][] = [
+  ['pronom', 'pronoun'],
+  ['verb', 'verb'],
+  ['sustant', 'noun'],
+  ['adjet', 'adjective'],
+  ['adverb', 'adjective'],
+  ['interj', 'social'],
+  ['art', 'link'],
+  ['determin', 'link'],
+  ['prepos', 'link'],
+  ['conj', 'link'],
+];
+
+/** Tono de una categoría a partir del nombre que envía el servidor ("Verbo", "Artículo/Determinante"...). */
+export function toneForPos(name?: string | null) {
+  const key = (name ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const match = tonePrefixes.find(([prefix]) => key.startsWith(prefix));
+  return match ? tones[match[1]] : neutralTone;
+}

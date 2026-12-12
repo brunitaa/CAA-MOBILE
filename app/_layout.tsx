@@ -1,7 +1,7 @@
 import { CaregiverProvider } from "@/context/caregiverContext";
 import { GridProvider } from "@/context/gridContext";
-import { GridPictogramProvider } from "@/context/gridPictogramContext";
 import { PictogramProvider } from "@/context/pictogramContext";
+import { PreferencesProvider } from "@/context/preferencesContext";
 import { SelectedGridProvider } from "@/context/selectedGridContext";
 import { SelectedPictogramProvider } from "@/context/selectedPictogramContext";
 import { SelectedSpeakerProvider } from "@/context/selectedSpeakerContext";
@@ -9,30 +9,32 @@ import { SelectedSpeakerLoginProvider } from "@/context/selectSpeakerLoginContex
 import { SentenceProvider } from "@/context/sentenceContext";
 import { SpeakerProvider } from "@/context/speakerContext";
 import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import React from "react";
 
 export default function RootLayout() {
   return (
-    <CaregiverProvider>
-      <SpeakerProvider>
-        <SelectedSpeakerProvider>
-          <PictogramProvider>
-            <SelectedPictogramProvider>
-              <GridProvider>
-                <GridPictogramProvider>
+    <PreferencesProvider>
+      <CaregiverProvider>
+        <SpeakerProvider>
+          <SelectedSpeakerProvider>
+            <PictogramProvider>
+              <SelectedPictogramProvider>
+                <GridProvider>
                   <SelectedGridProvider>
                     <SelectedSpeakerLoginProvider>
                       <SentenceProvider>
                         <Stack screenOptions={{ headerShown: false }} />
+                        <StatusBar style="dark" />
                       </SentenceProvider>
                     </SelectedSpeakerLoginProvider>
                   </SelectedGridProvider>
-                </GridPictogramProvider>
-              </GridProvider>
-            </SelectedPictogramProvider>
-          </PictogramProvider>
-        </SelectedSpeakerProvider>
-      </SpeakerProvider>
-    </CaregiverProvider>
+                </GridProvider>
+              </SelectedPictogramProvider>
+            </PictogramProvider>
+          </SelectedSpeakerProvider>
+        </SpeakerProvider>
+      </CaregiverProvider>
+    </PreferencesProvider>
   );
 }

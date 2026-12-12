@@ -2,7 +2,7 @@ import api from "../api/axios";
 
 // Registro de caregiver
 export const registerCaregiverRequest = async (user) =>
-  api.post("/register-caregiver", user);
+  api.post("/auth/register-caregiver", user);
 
 // Login caregiver
 export const loginCaregiverRequest = async (userCaregiver) =>
@@ -10,21 +10,24 @@ export const loginCaregiverRequest = async (userCaregiver) =>
 
 // Verificar OTP
 export const verifyOTPRequest = async (user) =>
-  api.post("/verify-otp-caregiver", user);
+  api.post("/auth/verify-otp-caregiver", user);
 
 // Reenviar OTP
-export const resendOTPRequest = async (user) => api.post("/resend-otp", user);
+export const resendOTPRequest = async (user) => api.post("/auth/resend-otp", user);
 
 // Solicitar token para reset de contraseña
 export const requestPasswordTokenRequest = async (user) =>
-  api.post("/request-password-token", user);
+  api.post("/auth/request-password-token", user);
 
 // Reset de contraseña
 export const changePasswordRequest = async (user) =>
-  api.post("/reset-password-token", user);
+  api.post("/auth/reset-password-token", user);
 
 // Obtener perfil
-export const getProfileRequest = async () => api.get("/auth/profile");
+export const getProfileRequest = async (token) =>
+  api.get("/auth/profile", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
 
 // Validar token
 export const validateTokenRequest = async (token) => {

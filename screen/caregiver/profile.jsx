@@ -1,11 +1,24 @@
 import { useRouter } from "expo-router";
-import { useContext } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useContext, useEffect, useState } from "react";
+import { Text } from "react-native";
+import PreferencesPanel from "../../components/preferencesPanel";
+import { Button, Card, Screen, text } from "../../components/ui/kit";
 import { CaregiverContext } from "../../context/caregiverContext";
+import { getProfileRequest } from "../../services/caregiverService";
 
 export default function CaregiverProfile() {
-  const { userCaregiver, logout } = useContext(CaregiverContext);
+  const { userCaregiver, token, logout } = useContext(CaregiverContext);
   const router = useRouter();
+  const [profile, setProfile] = useState(null);
+
+  useEffect(() => {
+    if (!token) return;
+    getProfileRequest(token)
+      .then((res) => setProfile(res.data))
+      .catch((err) =>
+        console.warn("No se pudo cargar el perfil:", err?.message)
+      );
+  }, [token]);
 
   const handleLogout = async () => {
     await logout();
@@ -13,26 +26,21 @@ export default function CaregiverProfile() {
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Perfil del Cuidador</Text>
-      <Text>Nombre: {userCaregiver?.username || "No disponible"}</Text>
-      <Text>Email: {userCaregiver?.email || "No disponible"}</Text>
-
-      <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-        <Text style={styles.logoutText}>Cerrar sesión</Text>
-      </TouchableOpacity>
-    </View>
+    <Screen title="Perfil" tab scroll>
+      <Card title={profile?.username ?? userCaregiver?.username ?? "Mi cuenta"}>
+        {profile?.email ? (
+          <Text style={text.muted}>{profile.email}</Text>
+        ) : null}
+        <Button
+          variant="danger"
+          icon="logout"
+          label="Cerrar sesión"
+          onPress={handleLogout}
+        />
+      </Card>
+      <Card title="Preferencias y accesibilidad">
+        <PreferencesPanel />
+      </Card>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: "center", alignItems: "center" },
-  title: { fontSize: 22, fontWeight: "bold", marginBottom: 10 },
-  logoutButton: {
-    backgroundColor: "#EF4444",
-    padding: 10,
-    borderRadius: 8,
-    marginTop: 20,
-  },
-  logoutText: { color: "#fff", fontWeight: "bold" },
-});

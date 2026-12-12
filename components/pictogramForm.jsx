@@ -1,243 +1,302 @@
-import { SelectedSpeakerContext } from "@/context/selectedSpeakerContext";
-import { Picker } from "@react-native-picker/picker";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import React, { useContext, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useRouter } from "expo-router";
+import { useContext, useEffect, useState } from "react";
+import { Alert, StyleSheet, Text, View } from "react-native";
+import { palette, toneForPos } from "../constants/theme";
 import { CaregiverContext } from "../context/caregiverContext";
+import { useGrid } from "../context/gridContext";
 import { PictogramContext } from "../context/pictogramContext";
+import { SelectedSpeakerContext } from "../context/selectedSpeakerContext";
+import { changeGridPictograms } from "../services/gridPictogramService";
+import Icon from "./ui/icon";
+import {
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  Field,
+  Message,
+  Screen,
+  text,
+} from "./ui/kit";
 
-export default function PictogramForm({
-  pictogram = null,
-  isEdit = false,
-  onSuccess,
-}) {
-  const { createPictogram, updatePictogramCaregiver, posList } =
-    useContext(PictogramContext);
+/** Crear o editar un pictograma, con los tableros en los que aparece. */
+export default function PictogramForm({ pictogram = null }) {
+  const router = useRouter();
+  const {
+    createPictogram,
+    updatePictogramCaregiver,
+    pictograms,
+    posList,
+    loadDropdowns,
+  } = useContext(PictogramContext);
   const { token } = useContext(CaregiverContext);
   const { selectedSpeaker } = useContext(SelectedSpeakerContext);
-  console.log(selectedSpeaker);
-  const currentSpeakerId = selectedSpeaker?.id;
-  console.log(currentSpeakerId);
+  const { grids, loadGrids } = useGrid();
 
-  const [formData, setFormData] = useState({
-    name: "",
-    posId: null,
-    image: null,
-  });
-  const [loading, setLoading] = useState(false);
+  const [name, setName] = useState(pictogram?.name ?? "");
+  const [photo, setPhoto] = useState(null); // imagen nueva; si no hay, se conserva la actual
+  const [chosenPosId, setChosenPosId] = useState(null);
+  const [gridChanges, setGridChanges] = useState({}); // { [gridId]: incluido }
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const speakerId = selectedSpeaker?.id;
 
   useEffect(() => {
-    if (isEdit && pictogram) {
-      setFormData({
-        name: pictogram.name || "",
-        posId: pictogram.pictogramPos?.find((p) => p.isPrimary)?.posId || null,
-        image: pictogram.imageUrl
-          ? {
-              uri: pictogram.imageUrl,
-              headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-            }
-          : null,
-        speakerId: currentSpeakerId,
-      });
+    if (!posList.length) loadDropdowns();
+    if (selectedSpeaker) loadGrids(selectedSpeaker);
+  }, [selectedSpeaker]);
+
+  const posId =
+    chosenPosId ?? posList.find((pos) => pos.name === pictogram?.posName)?.id;
+
+  // Los tableros guardan copias de los pictogramas generales: también cuentan como este pictograma
+  const equivalentIds = new Set(
+    pictogram
+      ? [
+          pictogram.id,
+          ...pictograms
+            .filter((p) => p.isBoardCopy && p.originalId === pictogram.id)
+            .map((p) => p.id),
+        ]
+      : []
+  );
+  const ownGrids = grids.filter((grid) => !grid.isGlobal);
+  const idsInGrid = (grid) =>
+    (grid.gridPictograms ?? [])
+      .map((item) => item.pictogramId)
+      .filter((id) => equivalentIds.has(id));
+  const isIncluded = (grid) =>
+    gridChanges[grid.id] ?? idsInGrid(grid).length > 0;
+
+  const goBack = () =>
+    router.canGoBack() ? router.back() : router.replace("/caregiver/pictograms");
+
+  const pickImage = async (fromCamera) => {
+    const { status } = fromCamera
+      ? await ImagePicker.requestCameraPermissionsAsync()
+      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") {
+      Alert.alert(
+        "Permiso necesario",
+        fromCamera
+          ? "Permite el acceso a la cámara en los ajustes del teléfono."
+          : "Permite el acceso a tus fotos en los ajustes del teléfono."
+      );
+      return;
     }
-  }, [isEdit, pictogram]);
-
-  const handleChange = (key, value) =>
-    setFormData((prev) => ({ ...prev, [key]: value }));
-
-  const pickImageFromGallery = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== "granted")
-      return Alert.alert("Permiso denegado", "Se requiere acceso a tus fotos.");
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      quality: 1,
-    });
-    if (!result.canceled)
-      setFormData((prev) => ({ ...prev, image: result.assets[0] }));
+    const options = { mediaTypes: ["images"], allowsEditing: true, quality: 0.8 };
+    const result = fromCamera
+      ? await ImagePicker.launchCameraAsync(options)
+      : await ImagePicker.launchImageLibraryAsync(options);
+    if (!result.canceled) setPhoto(result.assets[0]);
   };
 
-  const takePhoto = async () => {
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== "granted")
-      return Alert.alert("Permiso denegado", "Se requiere acceso a la cámara.");
-
-    const result = await ImagePicker.launchCameraAsync({
-      allowsEditing: true,
-      quality: 1,
-    });
-    if (!result.canceled)
-      setFormData((prev) => ({ ...prev, image: result.assets[0] }));
-  };
-
-  const handleSubmit = async () => {
-    if (!formData.name.trim())
-      return Alert.alert("Error", "El nombre del pictograma es obligatorio.");
-    if (!formData.posId)
-      return Alert.alert("Error", "Selecciona una categoría gramatical.");
-
-    setLoading(true);
+  const handleSave = async () => {
+    setError("");
+    setSaving(true);
+    let saved;
     try {
-      // Incluimos speakerId siempre
-      const data = {
-        name: formData.name,
-        posId: formData.posId,
-        speakerId: currentSpeakerId, // ✅ agregar speakerId
-      };
-
-      // Agregar imagen solo si es nueva
-      if (formData.image && !formData.image.uri.startsWith("http")) {
-        data.imageFile = formData.image;
-      }
-
-      // 🔹 Mostrar en consola lo que se enviará
-      console.log("Datos a enviar al backend:", data);
-      if (isEdit) console.log("ID del pictograma a editar:", pictogram.id);
-
-      const res = isEdit
+      const data = { name, posId, speakerId, imageFile: photo };
+      saved = pictogram
         ? await updatePictogramCaregiver(pictogram.id, data)
         : await createPictogram(data);
-
-      Alert.alert(
-        "Éxito",
-        `Pictograma ${isEdit ? "actualizado" : "creado"} correctamente.`,
-        [{ text: "OK", onPress: onSuccess }]
-      );
     } catch (err) {
-      console.error("Error al guardar pictograma:", err);
-      Alert.alert("Error", err.message || "Error al guardar pictograma");
-    } finally {
-      setLoading(false);
+      setError(err?.message || "No se pudo guardar el pictograma.");
+      setSaving(false);
+      return;
+    }
+
+    try {
+      for (const grid of ownGrids) {
+        const present = idsInGrid(grid);
+        const include = isIncluded(grid);
+        const remove = present.filter((id) => !include || id !== saved.id);
+        const add = include && !present.includes(saved.id) ? [saved.id] : [];
+        await changeGridPictograms(grid.id, speakerId, { add, remove });
+      }
+      goBack();
+    } catch (err) {
+      console.warn("No se pudieron actualizar los tableros:", err?.message);
+      Alert.alert(
+        "Pictograma guardado",
+        "No pudimos actualizar todos los tableros. Puedes añadirlo desde Tableros.",
+        [{ text: "Entendido", onPress: goBack }]
+      );
     }
   };
 
-  return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={{ paddingBottom: 40 }}
-    >
-      <TextInput
-        placeholder="Nombre del pictograma"
-        style={styles.input}
-        value={formData.name}
-        onChangeText={(text) => handleChange("name", text)}
-      />
+  const title = pictogram ? "Editar pictograma" : "Crear pictograma";
 
-      {/* Imagen */}
-      <View style={styles.imageSection}>
-        <TouchableOpacity
-          style={styles.imageButton}
-          onPress={pickImageFromGallery}
+  if (!speakerId) {
+    return (
+      <Screen title={title} onBack={goBack}>
+        <EmptyState
+          icon="family"
+          title="Elige una persona"
+          text="El pictograma se guarda para una persona concreta."
         >
-          <Text style={styles.imageButtonText}>Elegir imagen</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.imageButton} onPress={takePhoto}>
-          <Text style={styles.imageButtonText}>Tomar foto</Text>
-        </TouchableOpacity>
-      </View>
-
-      {formData.image && (
-        <View style={styles.previewContainer}>
-          <Text style={{ marginBottom: 6 }}>Previsualización:</Text>
-          <Image
-            source={formData.image}
-            style={styles.imagePreview}
-            contentFit="contain"
+          <Button
+            variant="primary"
+            label="Ver personas"
+            onPress={() => router.replace("/caregiver/speaker-selection")}
           />
+        </EmptyState>
+      </Screen>
+    );
+  }
+
+  const source = photo
+    ? { uri: photo.uri }
+    : pictogram?.imageUrl
+    ? {
+        uri: pictogram.imageUrl,
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      }
+    : null;
+  const tone = toneForPos(posList.find((pos) => pos.id === posId)?.name);
+
+  return (
+    <Screen
+      title={title}
+      subtitle={selectedSpeaker.username}
+      onBack={goBack}
+      scroll
+      footer={
+        <Button
+          variant="primary"
+          icon="check"
+          label="Guardar pictograma"
+          loading={saving}
+          disabled={!name.trim() || !posId || !source}
+          onPress={handleSave}
+          style={{ flex: 1 }}
+        />
+      }
+    >
+      <Message>{error}</Message>
+      <Card>
+        <Text style={text.muted}>
+          Usa una foto reconocible de una persona, un objeto, un alimento o algo
+          familiar.
+        </Text>
+        <View style={styles.photoRow}>
+          <View
+            style={[
+              styles.preview,
+              { backgroundColor: tone.background, borderColor: tone.border },
+            ]}
+          >
+            {source ? (
+              <Image
+                source={source}
+                style={styles.image}
+                contentFit="contain"
+                accessibilityLabel="Vista previa de la imagen"
+              />
+            ) : (
+              <Icon name="image" size={32} color={palette.textMuted} />
+            )}
+            {name.trim() ? (
+              <Text numberOfLines={2} style={styles.previewName}>
+                {name.trim()}
+              </Text>
+            ) : null}
+          </View>
+          <View style={styles.photoButtons}>
+            <Button
+              icon="image"
+              label={source ? "Cambiar imagen" : "Elegir imagen"}
+              onPress={() => pickImage(false)}
+            />
+            <Button
+              icon="camera"
+              label="Tomar foto"
+              onPress={() => pickImage(true)}
+            />
+          </View>
         </View>
-      )}
+        <Field
+          label="Nombre o etiqueta"
+          placeholder="Por ejemplo: Mi taza"
+          value={name}
+          onChangeText={setName}
+          maxLength={32}
+        />
+      </Card>
 
-      {/* Categoría gramatical */}
-      <View style={styles.pickerContainer}>
-        <Picker
-          selectedValue={formData.posId}
-          onValueChange={(val) => handleChange("posId", val)}
-          style={styles.picker}
-        >
-          <Picker.Item label="Selecciona categoría gramatical" value={null} />
-          {posList.map((pos) => (
-            <Picker.Item key={pos.id} label={pos.name} value={pos.id} />
-          ))}
-        </Picker>
-      </View>
-
-      <TouchableOpacity style={styles.submitButton} onPress={handleSubmit}>
-        {loading ? (
-          <ActivityIndicator color="white" />
+      <Card title="Categoría gramatical">
+        {posList.length ? (
+          <View accessibilityRole="radiogroup" style={styles.chips}>
+            {posList.map((pos) => (
+              <Chip
+                key={pos.id}
+                role="radio"
+                label={pos.name}
+                tone={toneForPos(pos.name)}
+                selected={pos.id === posId}
+                onPress={() => setChosenPosId(pos.id)}
+              />
+            ))}
+          </View>
         ) : (
-          <Text style={styles.submitButtonText}>
-            {isEdit ? "Actualizar Pictograma" : "Crear Pictograma"}
-          </Text>
+          <>
+            <Text style={text.muted}>Aún no se han cargado las categorías.</Text>
+            <Button label="Volver a cargar" onPress={loadDropdowns} />
+          </>
         )}
-      </TouchableOpacity>
-    </ScrollView>
+      </Card>
+
+      <Card title="Incluir en tableros">
+        {ownGrids.length ? (
+          <>
+            <Text style={text.muted}>Puedes elegir varios o ninguno.</Text>
+            <View style={styles.chips}>
+              {ownGrids.map((grid) => {
+                const included = isIncluded(grid);
+                return (
+                  <Chip
+                    key={grid.id}
+                    role="checkbox"
+                    label={grid.name}
+                    selected={included}
+                    onPress={() =>
+                      setGridChanges({ ...gridChanges, [grid.id]: !included })
+                    }
+                  />
+                );
+              })}
+            </View>
+          </>
+        ) : (
+          <Text style={text.muted}>Esta persona aún no tiene tableros.</Text>
+        )}
+      </Card>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#E0F2FE", padding: 16 },
-  input: {
-    backgroundColor: "white",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    fontSize: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: "#CBD5E1",
-  },
-  imageSection: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 16,
-  },
-  imageButton: {
-    flex: 1,
-    backgroundColor: "#fff",
-    paddingVertical: 14,
-    borderRadius: 12,
+  photoRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  preview: {
+    width: 128,
+    minHeight: 128,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#CBD5E1",
-    marginHorizontal: 4,
+    gap: 4,
+    padding: 8,
+    borderRadius: 16,
+    borderWidth: 2,
   },
-  imageButtonText: { color: "#2563EB", fontWeight: "500" },
-  previewContainer: { alignItems: "center", marginBottom: 20 },
-  imagePreview: {
-    width: 140,
-    height: 140,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#CBD5E1",
+  image: { width: 92, height: 92, borderRadius: 8 },
+  previewName: {
+    fontSize: 14,
+    fontWeight: "700",
+    textAlign: "center",
+    color: palette.text,
   },
-  pickerContainer: {
-    backgroundColor: "white",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#CBD5E1",
-    marginBottom: 16,
-  },
-  picker: { height: 50 },
-  submitButton: {
-    backgroundColor: "#2563EB",
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  submitButtonText: { color: "white", fontSize: 16, fontWeight: "bold" },
+  photoButtons: { flex: 1, gap: 10 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

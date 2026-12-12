@@ -1,207 +1,164 @@
-import { useFocusEffect } from "@react-navigation/native";
-import { useRouter } from "expo-router";
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useContext, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import PictogramItem from "../../components/pictogram";
+import {
+  Button,
+  Chip,
+  EmptyState,
+  Loading,
+  Screen,
+  SearchField,
+  text,
+} from "../../components/ui/kit";
 import { PictogramContext } from "../../context/pictogramContext";
+import { usePreferences } from "../../context/preferencesContext";
 import { SelectedPictogramContext } from "../../context/selectedPictogramContext";
 import { SelectedSpeakerContext } from "../../context/selectedSpeakerContext";
+import { columnsFor } from "../../utils/pictogramGrid";
+
+const GAP = 10;
+const PADDING = 16;
+const REFRESH_MS = 10000;
 
 export default function PictogramLibraryScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const { pictograms, loading, loadPictograms } = useContext(PictogramContext);
+  const { width } = useWindowDimensions();
+  const { libraryPictograms, loading, loadPictograms } =
+    useContext(PictogramContext);
   const { selectedSpeaker } = useContext(SelectedSpeakerContext);
   const { setSelectedPictogram } = useContext(SelectedPictogramContext);
+  const { largePictograms } = usePreferences();
 
-  const { width, height } = useWindowDimensions();
-  const [numColumns, setNumColumns] = useState(3);
-  const [searchText, setSearchText] = useState("");
-  const [filteredPictograms, setFilteredPictograms] = useState([]);
+  const [search, setSearch] = useState("");
+  const [onlyOwn, setOnlyOwn] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const HORIZONTAL_PADDING = width * 0.04 * 2;
-  const SPACING = 12;
-  const ITEM_SIZE =
-    (width - HORIZONTAL_PADDING - SPACING * (numColumns - 1)) / numColumns;
-
-  // Ajuste dinámico de columnas según orientación
-  useEffect(() => {
-    setNumColumns(width > height ? 5 : 3);
-  }, [width, height]);
-
-  // Filtrado de pictogramas según búsqueda
-  useEffect(() => {
-    if (!pictograms) return;
-    setFilteredPictograms(
-      pictograms.filter((p) =>
-        p.name?.toLowerCase().includes(searchText.toLowerCase())
-      )
-    );
-  }, [searchText, pictograms]);
-
-  // Cargar pictogramas al entrar y refresco automático
+  // Carga al entrar y refresco automático
   useFocusEffect(
     useCallback(() => {
-      if (selectedSpeaker) loadPictograms(selectedSpeaker);
-
-      const interval = setInterval(() => {
-        if (selectedSpeaker) loadPictograms(selectedSpeaker);
-      }, 10000);
-
+      if (!selectedSpeaker) return;
+      loadPictograms();
+      const interval = setInterval(loadPictograms, REFRESH_MS);
       return () => clearInterval(interval);
     }, [selectedSpeaker])
   );
 
-  if (loading) {
+  if (!selectedSpeaker) {
     return (
-      <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color="#2563EB" />
-      </View>
+      <Screen title="Pictogramas" tab>
+        <EmptyState
+          icon="family"
+          title="Elige una persona"
+          text="Verás los pictogramas generales y los suyos."
+        >
+          <Button
+            variant="primary"
+            label="Ver personas"
+            onPress={() => router.push("/caregiver/speaker-selection")}
+          />
+        </EmptyState>
+      </Screen>
     );
   }
 
+  const query = search.trim().toLowerCase();
+  const visible = libraryPictograms.filter(
+    (p) =>
+      (!onlyOwn || p.userId) && (!query || p.name?.toLowerCase().includes(query))
+  );
+  const columns = columnsFor(width, largePictograms);
+  const itemSize = Math.floor(
+    (width - PADDING * 2 - GAP * (columns - 1)) / columns
+  );
+
+  const refresh = async () => {
+    setRefreshing(true);
+    await loadPictograms();
+    setRefreshing(false);
+  };
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-        >
-          <Text style={styles.backButtonText}>←</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>Biblioteca de pictogramas</Text>
-        <View style={{ width: 36 }} />
+    <Screen title="Pictogramas" subtitle={selectedSpeaker.username} tab>
+      <View style={styles.tools}>
+        <SearchField
+          placeholder="Buscar pictogramas"
+          value={search}
+          onChangeText={setSearch}
+        />
+        <View style={styles.filters}>
+          <Chip
+            label="Todos"
+            selected={!onlyOwn}
+            onPress={() => setOnlyOwn(false)}
+          />
+          <Chip
+            label="Propios"
+            selected={onlyOwn}
+            onPress={() => setOnlyOwn(true)}
+          />
+        </View>
       </View>
 
-      {/* Buscador fijo */}
-      <View style={styles.searchWrapper}>
-        <TextInput
-          placeholder="Buscar pictogramas"
-          placeholderTextColor="#6B7280"
-          style={styles.searchInput}
-          value={searchText}
-          onChangeText={setSearchText}
-          returnKeyType="search"
+      {loading && !libraryPictograms.length ? (
+        <Loading label="Cargando pictogramas…" />
+      ) : (
+        <FlatList
+          data={visible}
+          key={columns} // FlatList no permite cambiar las columnas sin volver a montarse
+          keyExtractor={(item) => item.id.toString()}
+          numColumns={columns}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.list}
+          columnWrapperStyle={styles.row}
+          refreshing={refreshing}
+          onRefresh={refresh}
+          renderItem={({ item }) => (
+            <PictogramItem
+              pictogram={item}
+              size={itemSize}
+              accessibilityLabel={`Editar ${item.name}`}
+              onPress={() => {
+                setSelectedPictogram(item);
+                router.push("/edit-pictogram");
+              }}
+            />
+          )}
+          ListEmptyComponent={
+            <Text style={[text.muted, styles.empty]}>
+              {query
+                ? "Ningún pictograma coincide con la búsqueda."
+                : onlyOwn
+                ? "Esta persona aún no tiene pictogramas propios."
+                : "No encontramos pictogramas. Desliza hacia abajo para reintentar."}
+            </Text>
+          }
+        />
+      )}
+
+      <View style={styles.bottom}>
+        <Button
+          variant="primary"
+          icon="plus"
+          label="Crear pictograma"
+          onPress={() => router.push("/create-pictogram")}
         />
       </View>
-
-      {/* Grid de pictogramas */}
-      <FlatList
-        data={filteredPictograms}
-        key={numColumns} // Re-render si cambian columnas
-        keyExtractor={(item) => item.id.toString()}
-        numColumns={numColumns}
-        contentContainerStyle={{
-          paddingHorizontal: width * 0.04,
-          paddingBottom: insets.bottom + 120,
-          paddingTop: 12,
-        }}
-        columnWrapperStyle={{
-          justifyContent: "space-between",
-          marginBottom: SPACING,
-        }}
-        refreshing={loading}
-        onRefresh={() => selectedSpeaker && loadPictograms(selectedSpeaker)}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            onPress={() => {
-              setSelectedPictogram(item);
-              router.push("/edit-pictogram");
-            }}
-          >
-            <PictogramItem pictogram={item} size={ITEM_SIZE} />
-          </TouchableOpacity>
-        )}
-        showsVerticalScrollIndicator={false}
-      />
-
-      {/* Botón flotante */}
-      <TouchableOpacity
-        style={[
-          styles.floatingButton,
-          { bottom: insets.bottom + 20, right: width * 0.06 },
-        ]}
-        onPress={() => router.push("/create-pictogram")}
-      >
-        <Text style={styles.floatingButtonText}>+</Text>
-      </TouchableOpacity>
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#E0F2FE" },
-  center: { justifyContent: "center", alignItems: "center" },
-
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: "#2563EB",
-  },
-  backButton: {
-    width: 36,
-    height: 36,
-    backgroundColor: "#60A5FA",
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  backButtonText: { color: "white", fontWeight: "bold", fontSize: 20 },
-  title: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "white",
-    flex: 1,
-    textAlign: "center",
-  },
-
-  searchWrapper: {
-    marginHorizontal: 16,
-    marginVertical: 12,
-    borderRadius: 20,
-    backgroundColor: "white",
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowOffset: { width: 0, height: 1 },
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  searchInput: {
-    flex: 1,
-    height: 44,
-    fontSize: 16,
-    paddingHorizontal: 16,
-    color: "#111827",
-  },
-
-  floatingButton: {
-    position: "absolute",
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#2563EB",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.3,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 4,
-    elevation: 5,
-  },
-  floatingButtonText: { color: "white", fontSize: 32, fontWeight: "bold" },
+  tools: { gap: 10, paddingHorizontal: PADDING, paddingTop: 12 },
+  filters: { flexDirection: "row", gap: 8 },
+  list: { padding: PADDING },
+  row: { gap: GAP, marginBottom: GAP },
+  empty: { paddingVertical: 32, textAlign: "center" },
+  bottom: { paddingHorizontal: PADDING, paddingVertical: 10 },
 });

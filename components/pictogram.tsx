@@ -1,83 +1,147 @@
 import { Image } from "expo-image";
 import React, { useContext } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { palette, toneForPos } from "../constants/theme";
 import { CaregiverContext } from "../context/caregiverContext";
+import Icon from "./ui/icon";
 
 type Pictogram = {
   id: number | string;
   name: string;
-  bgColor?: string;
+  posName?: string | null;
   imageUrl?: string | null;
 };
 
 type PictogramItemProps = {
   pictogram: Pictogram;
+  /** Ancho de la ficha */
   size: number;
+  onPress?: () => void;
+  /** Marca la ficha con un check (elegida o ya usada en la frase) */
+  checked?: boolean;
+  /** Resalta el borde (elegida o leyéndose en voz alta) */
+  highlighted?: boolean;
+  accessibilityLabel?: string;
+  accessibilityRole?: "button" | "checkbox";
 };
 
-const PictogramItem: React.FC<PictogramItemProps> = ({ pictogram, size }) => {
+const PictogramItem: React.FC<PictogramItemProps> = ({
+  pictogram,
+  size,
+  onPress,
+  checked = false,
+  highlighted = false,
+  accessibilityLabel,
+  accessibilityRole = "button",
+}) => {
   const { token } = useContext(CaregiverContext) as { token: string | null };
-  // /uploads exige sesión y <Image> no envía la cookie
-  const imageSource =
-    pictogram.imageUrl && pictogram.imageUrl.length > 0
-      ? {
-          uri: pictogram.imageUrl,
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        }
-      : require("../assets/images/icon.png"); // fallback local
+  const tone = toneForPos(pictogram.posName);
+  const imageSize = Math.round(size * 0.62);
 
-  return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: pictogram.bgColor || "#E5E7EB",
-          width: size,
-          height: size + 30,
-        },
-      ]}
-    >
-      <View style={styles.imageWrapper}>
+  const content = (
+    <>
+      {checked && (
+        <View style={styles.check}>
+          <Icon name="check" size={14} color="#fff" />
+        </View>
+      )}
+      {pictogram.imageUrl ? (
         <Image
-          source={imageSource}
-          style={[styles.image, { width: size * 0.6, height: size * 0.6 }]}
+          // /uploads exige sesión y <Image> no envía la cookie
+          source={{
+            uri: pictogram.imageUrl,
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          }}
+          style={{ width: imageSize, height: imageSize }}
           contentFit="contain"
         />
-      </View>
-      <Text style={styles.text} numberOfLines={2}>
+      ) : (
+        <View style={[styles.noImage, { width: imageSize, height: imageSize }]}>
+          <Icon name="image" size={24} color={palette.textMuted} />
+        </View>
+      )}
+      <Text
+        style={[styles.text, size < 90 && styles.textSmall]}
+        numberOfLines={2}
+      >
         {pictogram.name}
       </Text>
-    </View>
+    </>
+  );
+
+  const tile = [
+    styles.tile,
+    {
+      width: size,
+      minHeight: imageSize + 42,
+      backgroundColor: tone.background,
+      borderColor: highlighted ? palette.primary : tone.border,
+    },
+  ];
+
+  if (!onPress) {
+    return (
+      <View accessible accessibilityLabel={pictogram.name} style={tile}>
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Pressable
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel ?? pictogram.name}
+      accessibilityState={
+        accessibilityRole === "checkbox" ? { checked } : undefined
+      }
+      onPress={onPress}
+      style={({ pressed }) => [
+        ...tile,
+        pressed && { borderColor: palette.primary, opacity: 0.85 },
+      ]}
+    >
+      {content}
+    </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  tile: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    padding: 6,
     borderRadius: 16,
-    padding: 8,
+    borderWidth: 2,
+  },
+  noImage: {
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.15,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 4,
-    elevation: 5,
-  },
-  imageWrapper: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 6,
-  },
-  image: {
     borderRadius: 8,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: palette.dashed,
+  },
+  check: {
+    position: "absolute",
+    top: 6,
+    left: 6,
+    zIndex: 1,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: palette.softText,
   },
   text: {
-    fontSize: 13,
-    fontWeight: "600",
+    fontSize: 15,
+    lineHeight: 18,
+    fontWeight: "700",
     textAlign: "center",
-    color: "#1E293B",
+    color: palette.text,
   },
+  textSmall: { fontSize: 13, lineHeight: 16 },
 });
 
 export default PictogramItem;

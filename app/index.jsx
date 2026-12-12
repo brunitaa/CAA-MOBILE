@@ -1,219 +1,244 @@
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import {
-  Dimensions,
+  Pressable,
+  ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import ArasaacCredit from "../components/arasaacCredit";
+import Icon from "../components/ui/icon";
+import { Brand, Button, Dialog, text } from "../components/ui/kit";
+import { palette } from "../constants/theme";
 
-const { width } = Dimensions.get("window");
+const helpSteps = [
+  "Entra como Usuario y elige tu nombre para abrir el tablero.",
+  "Toca un pictograma o una sugerencia para añadirlo a tu frase.",
+  "Usa el altavoz para escuchar la frase, la flecha para quitar el último pictograma o la papelera para empezar de nuevo.",
+  "Entra como Familia o cuidador para crear tableros, pictogramas y personas.",
+];
+
+function AccessCard({ label, description, icon, primary, onPress, style }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}. ${description}`}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.card,
+        primary && styles.cardPrimary,
+        pressed && { backgroundColor: "#e8dff5" },
+        style,
+      ]}
+    >
+      <View style={[styles.cardIcon, primary && styles.cardIconPrimary]}>
+        <Icon
+          name={icon}
+          size={28}
+          color={primary ? "#fff" : palette.primary}
+        />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.cardTitle}>{label}</Text>
+        <Text style={styles.cardText}>{description}</Text>
+      </View>
+      <Icon name="arrow" color={palette.primary} />
+    </Pressable>
+  );
+}
 
 export default function WelcomeScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const [helpVisible, setHelpVisible] = useState(false);
+  const wide = width >= 640;
 
   return (
-    <View style={styles.container}>
-      <View style={styles.content}>
-        {/* Emoji grande y amigable */}
-        <View style={styles.emojiContainer}>
-          <Text style={styles.emoji}>👋</Text>
-        </View>
+    <View style={styles.screen}>
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <Brand subtitle="Comunicador CAA" />
+        <Button
+          label="Ayuda"
+          icon="help"
+          onPress={() => setHelpVisible(true)}
+        />
+      </View>
 
-        <Text style={styles.title}>¡Hola!</Text>
-        <Text style={styles.subtitle}>Bienvenido a tu app de comunicación</Text>
-
-        {/* Botón Speaker - Más grande y colorido */}
-        <TouchableOpacity
-          style={styles.speakerButton}
-          onPress={() => router.push("/account-selection")}
-          activeOpacity={0.8}
-        >
-          <View style={styles.buttonContent}>
-            <Text style={styles.buttonEmoji}>🗣️</Text>
-            <View>
-              <Text style={styles.buttonTitle}>Quiero Comunicarme</Text>
-              <Text style={styles.buttonSubtitle}>Toca aquí para hablar</Text>
-            </View>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + 32 },
+        ]}
+      >
+        <View style={styles.intro}>
+          <View style={styles.introIcon}>
+            <Icon name="logo" size={36} color={palette.primary} />
           </View>
-        </TouchableOpacity>
-
-        {/* Separador visual */}
-        <View style={styles.divider}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>o</Text>
-          <View style={styles.dividerLine} />
-        </View>
-
-        {/* Botón Cuidador */}
-        <TouchableOpacity
-          style={styles.caregiverButton}
-          onPress={() => router.push("/login")}
-          activeOpacity={0.8}
-        >
-          <View style={styles.buttonContent}>
-            <Text style={styles.buttonEmoji}>👨‍👩‍👧‍👦</Text>
-            <View>
-              <Text style={styles.buttonTitle}>Soy Cuidador</Text>
-              <Text style={styles.buttonSubtitle}>Entrar a mi cuenta</Text>
-            </View>
-          </View>
-        </TouchableOpacity>
-
-        {/* Link de registro más sutil */}
-        <TouchableOpacity
-          style={styles.registerButton}
-          onPress={() => router.push("/register-caregiver")}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.registerButtonText}>
-            ¿Eres nuevo? <Text style={styles.registerLink}>Crear cuenta</Text>
+          <Text accessibilityRole="header" style={styles.title}>
+            Bienvenido a Expresarte
+            <Text style={{ color: palette.accent }}>.</Text>
           </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Decoración inferior */}
-      <View style={styles.footer}>
-        <View style={styles.footerDots}>
-          <View style={[styles.dot, { backgroundColor: "#3B82F6" }]} />
-          <View style={[styles.dot, { backgroundColor: "#8B5CF6" }]} />
-          <View style={[styles.dot, { backgroundColor: "#EC4899" }]} />
+          <Text style={styles.subtitle}>
+            Construye y comparte frases con pictogramas. Elige cómo quieres
+            entrar.
+          </Text>
         </View>
-      </View>
+
+        <View style={[styles.cards, wide && { flexDirection: "row" }]}>
+          <AccessCard
+            primary
+            label="Usuario"
+            description="Abre el tablero para comunicarte con pictogramas."
+            icon="user"
+            onPress={() => router.push("/account-selection")}
+            style={wide && { flex: 1 }}
+          />
+          <AccessCard
+            label="Familia o cuidador"
+            description="Prepara tableros y pictogramas para acompañar la comunicación."
+            icon="family"
+            onPress={() => router.push("/login")}
+            style={wide && { flex: 1 }}
+          />
+        </View>
+
+        <View style={styles.register}>
+          <Text style={text.muted}>¿Aún no tienes cuenta?</Text>
+          <Button
+            label="Registrarme"
+            icon="plus"
+            onPress={() => router.push("/register-caregiver")}
+          />
+        </View>
+      </ScrollView>
+
+      <Dialog
+        title="Ayuda"
+        visible={helpVisible}
+        onClose={() => setHelpVisible(false)}
+      >
+        {helpSteps.map((step, index) => (
+          <View key={step} style={styles.step}>
+            <Text style={styles.stepNumber}>{index + 1}</Text>
+            <Text style={[text.body, { flex: 1 }]}>{step}</Text>
+          </View>
+        ))}
+        <ArasaacCredit />
+      </Dialog>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#E0F2FE",
+  screen: { flex: 1, backgroundColor: palette.background },
+  header: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    backgroundColor: palette.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: palette.border,
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: "center",
-    alignItems: "center",
-    padding: 24,
+    alignSelf: "center",
+    width: "100%",
+    maxWidth: 1000,
+    gap: 28,
+    paddingHorizontal: 16,
+    paddingTop: 32,
   },
-  emojiContainer: {
-    width: 100,
-    height: 100,
-    backgroundColor: "white",
-    borderRadius: 50,
+  intro: { alignItems: "center" },
+  introIcon: {
+    width: 68,
+    height: 68,
+    marginBottom: 16,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: palette.softBorder,
+    backgroundColor: palette.soft,
+    alignItems: "center",
     justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 5,
-  },
-  emoji: {
-    fontSize: 56,
   },
   title: {
-    fontSize: 36,
-    fontWeight: "900",
-    marginBottom: 8,
-    color: "#1E293B",
+    fontSize: 35,
+    lineHeight: 42,
+    fontWeight: "800",
+    letterSpacing: -0.9,
+    textAlign: "center",
+    color: palette.text,
   },
   subtitle: {
-    fontSize: 18,
+    maxWidth: 480,
+    marginTop: 12,
+    fontSize: 16,
+    lineHeight: 24,
     textAlign: "center",
-    marginBottom: 48,
-    color: "#475569",
-    maxWidth: 280,
+    color: palette.textMuted,
   },
-  speakerButton: {
-    backgroundColor: "#3B82F6",
-    width: width - 48,
-    maxWidth: 400,
-    padding: 20,
-    borderRadius: 24,
-    marginBottom: 16,
-    shadowColor: "#3B82F6",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  caregiverButton: {
-    backgroundColor: "#8B5CF6",
-    width: width - 48,
-    maxWidth: 400,
-    padding: 20,
-    borderRadius: 24,
-    marginBottom: 24,
-    shadowColor: "#8B5CF6",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  buttonContent: {
+  cards: { gap: 16 },
+  card: {
+    minHeight: 136,
     flexDirection: "row",
     alignItems: "center",
     gap: 16,
+    padding: 18,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: palette.border,
+    backgroundColor: palette.surface,
   },
-  buttonEmoji: {
-    fontSize: 40,
+  cardPrimary: {
+    borderColor: palette.softBorder,
+    backgroundColor: palette.soft,
   },
-  buttonTitle: {
-    color: "white",
-    fontSize: 20,
-    fontWeight: "700",
-    marginBottom: 2,
-  },
-  buttonSubtitle: {
-    color: "rgba(255, 255, 255, 0.9)",
-    fontSize: 14,
-    fontWeight: "500",
-  },
-  divider: {
-    flexDirection: "row",
+  cardIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     alignItems: "center",
-    width: "100%",
-    maxWidth: 400,
-    marginVertical: 16,
+    justifyContent: "center",
+    backgroundColor: palette.soft,
   },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: "#CBD5E1",
+  cardIconPrimary: { backgroundColor: palette.primary },
+  cardTitle: {
+    fontSize: 21,
+    fontWeight: "800",
+    letterSpacing: -0.4,
+    color: palette.text,
   },
-  dividerText: {
-    marginHorizontal: 12,
-    color: "#94A3B8",
-    fontSize: 14,
-    fontWeight: "600",
+  cardText: {
+    marginTop: 4,
+    fontSize: 15,
+    lineHeight: 22,
+    color: palette.textMuted,
   },
-  registerButton: {
-    marginTop: 8,
-    padding: 12,
+  register: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
   },
-  registerButtonText: {
-    color: "#64748B",
-    fontSize: 16,
-    fontWeight: "500",
+  step: { flexDirection: "row", gap: 12 },
+  stepNumber: {
+    width: 28,
+    height: 28,
+    overflow: "hidden",
+    borderRadius: 14,
+    lineHeight: 28,
     textAlign: "center",
-  },
-  registerLink: {
-    color: "#3B82F6",
-    fontWeight: "700",
-    textDecorationLine: "underline",
-  },
-  footer: {
-    paddingBottom: 40,
-    alignItems: "center",
-  },
-  footerDots: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    fontWeight: "800",
+    color: palette.softText,
+    backgroundColor: palette.soft,
   },
 });

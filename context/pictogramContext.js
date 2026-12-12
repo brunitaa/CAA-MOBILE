@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import {
   PictogramService,
   createPictogramRequest,
@@ -7,6 +7,37 @@ import { CaregiverContext } from "./caregiverContext";
 import { SelectedSpeakerContext } from "./selectedSpeakerContext";
 
 export const PictogramContext = createContext();
+
+const BACKEND_URL = "http://192.168.0.30:4000";
+
+const attachImageUrl = (pictogram) => {
+  const primaryPos = pictogram.pictogramPos?.find((p) => p.isPrimary);
+  return {
+    ...pictogram,
+    imageUrl: pictogram.image?.url
+      ? `${BACKEND_URL}${pictogram.image.url}`
+      : undefined,
+    posName: primaryPos?.pos?.name ?? null,
+  };
+};
+
+/**
+ * Al poner un pictograma general en un tablero, el servidor guarda una copia para la persona, sin categoría.
+ * La copia toma la categoría del original y se marca (isBoardCopy) para no mostrarla repetida en la biblioteca.
+ */
+const normalizeList = (list) => {
+  const items = list.map(attachImageUrl);
+  const byId = new Map(items.map((p) => [p.id, p]));
+  return items.map((p) => {
+    const original = p.originalId ? byId.get(p.originalId) : null;
+    if (!original || p.posName) return p;
+    return {
+      ...p,
+      posName: original.posName,
+      isBoardCopy: p.name === original.name && p.imageId === original.imageId,
+    };
+  });
+};
 
 export const PictogramProvider = ({ children }) => {
   const { token } = useContext(CaregiverContext);
@@ -18,20 +49,7 @@ export const PictogramProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [errors, setErrors] = useState([]);
 
-  const BACKEND_URL = "http://172.20.10.3:4000";
-
   const pictogramService = new PictogramService(token);
-
-  const attachImageUrl = (pictogram) => {
-    const primaryPos = pictogram.pictogramPos?.find((p) => p.isPrimary);
-    return {
-      ...pictogram,
-      imageUrl: pictogram.image?.url
-        ? `${BACKEND_URL}${pictogram.image.url}`
-        : undefined,
-      bgColor: primaryPos?.pos?.color || "#E5E7EB",
-    };
-  };
 
   const loadPictograms = async () => {
     if (!token || !selectedSpeaker) return;
@@ -43,7 +61,7 @@ export const PictogramProvider = ({ children }) => {
       const all = await pictogramService.getAllPictogramsRequest(
         selectedSpeaker
       );
-      setPictograms(all.map(attachImageUrl));
+      setPictograms(normalizeList(all));
 
       // Pictogramas archivados
       const archived = await pictogramService.getArchivedPictogramsRequest(
@@ -59,83 +77,62 @@ export const PictogramProvider = ({ children }) => {
 
   const loadDropdowns = async () => {
     if (!token) {
-      console.log("[PictogramProvider] No hay token, no se cargan POS");
       return;
     }
 
     try {
-      console.log("[PictogramProvider] Cargando POS...");
       const pos = await pictogramService.getAllPosRequest();
-      console.log("[PictogramProvider] POS recibidos:", pos);
       setPosList(pos);
     } catch (err) {
       console.error("Error cargando POS:", err.message || err);
     }
   };
 
-  const createPictogram = async (formData) => {
-    try {
-      const logData = {};
-      formData.forEach((value, key) => {
-        if (value instanceof File) {
-          logData[key] = value.name;
-        } else {
-          logData[key] = value;
-        }
+  const buildForm = ({ name, posId, imageFile }) => {
+    const form = new FormData();
+    form.append("name", name.trim());
+    form.append("posId", String(posId));
+    if (imageFile) {
+      const extension = /\.(\w+)$/.exec(imageFile.uri)?.[1]?.toLowerCase();
+      const type =
+        imageFile.mimeType ?? (extension === "png" ? "image/png" : "image/jpeg");
+      form.append("imageFile", {
+        uri: imageFile.uri,
+        type,
+        // El servidor toma la extensión de este nombre
+        name: `pictograma.${extension ?? type.split("/")[1]}`,
       });
-      console.log("Enviando pictograma al backend:", logData);
+    }
+    return form;
+  };
 
-      const res = await createPictogramRequest(formData);
-
-      const pictogramWithUrl = attachImageUrl(res.data, BACKEND_URL);
-      setPictograms((prev) => [...prev, pictogramWithUrl]);
-
-      return pictogramWithUrl;
+  const createPictogram = async (data) => {
+    try {
+      const form = buildForm(data);
+      // El servidor espera targetUserId; sin él, el pictograma queda visible para todas las personas
+      form.append("targetUserId", String(data.speakerId));
+      const res = await createPictogramRequest(form, token);
+      await loadPictograms();
+      return res.data.pictogram;
     } catch (err) {
-      console.error("Error creando pictograma:", err);
-      setErrors([err.response?.data?.message || "Error al crear pictograma"]);
+      setErrors([err.message || "Error al crear pictograma"]);
       throw err;
     }
   };
 
   const updatePictogramCaregiver = async (id, data) => {
     try {
-      const posIdNumber = Number(data.posId);
-      const speakerIdNumber = Number(data.speakerId); // ✅ convertir a número
-
-      if (isNaN(posIdNumber))
-        throw new Error("Selecciona una categoría gramatical válida");
-      if (isNaN(speakerIdNumber)) throw new Error("ID de speaker inválido");
-
-      const form = new FormData();
-      form.append("name", data.name);
-      form.append("posId", posIdNumber);
-      form.append("speakerId", speakerIdNumber); // ✅ agregamos speakerId
-
-      console.log("FormData enviado:", form);
-
-      if (data.imageFile) {
-        form.append("imageFile", {
-          uri: data.imageFile.uri,
-          type: data.imageFile.type || "image/jpeg",
-          name: data.imageFile.name || data.imageFile.uri.split("/").pop(),
-        });
-      }
-
+      const form = buildForm(data);
+      form.append("speakerId", String(data.speakerId));
       const res = await pictogramService.updatePictogramCaregiverRequest(
         id,
         form
       );
-
-      const updated = attachImageUrl(res);
-
-      setPictograms((prev) => prev.map((p) => (p.id === id ? updated : p)));
-
-      return updated;
+      await loadPictograms();
+      return res.pictogram;
     } catch (err) {
-      const message = err?.message || "Error al editar pictograma";
-      setErrors([message]);
-      throw new Error(message);
+      setErrors([err.message || "Error al editar pictograma"]);
+      throw err;
     }
   };
 
@@ -166,21 +163,29 @@ export const PictogramProvider = ({ children }) => {
   };
 
   useEffect(() => {
+    setPictograms([]); // no mostrar los de la persona anterior mientras cargan los nuevos
     if (token && selectedSpeaker) {
       loadPictograms();
       loadDropdowns();
     }
   }, [token, selectedSpeaker]);
 
+  const libraryPictograms = useMemo(
+    () => pictograms.filter((p) => !p.isBoardCopy),
+    [pictograms]
+  );
+
   return (
     <PictogramContext.Provider
       value={{
-        pictograms,
+        pictograms, // todos, incluidas las copias de los tableros
+        libraryPictograms, // sin repetidos, para mostrar y elegir
         archivedPictograms,
         posList,
         loading,
         errors,
         loadPictograms,
+        loadDropdowns,
         createPictogram,
         updatePictogramCaregiver,
         deletePictogram,

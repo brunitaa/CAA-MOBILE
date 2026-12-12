@@ -1,16 +1,17 @@
-import { Ionicons } from "@expo/vector-icons"; // icono ojo
 import { useRouter } from "expo-router";
 import { useContext, useEffect, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  LinkText,
+  Loading,
+  Message,
+  Screen,
+  text,
+} from "../../components/ui/kit";
 import { CaregiverContext } from "../../context/caregiverContext";
 import { getCaregiverToken } from "../../utils/tokenStorage";
 
@@ -28,7 +29,6 @@ export default function LoginCaregiverScreen() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
   const [isChecking, setIsChecking] = useState(false);
 
@@ -69,7 +69,7 @@ export default function LoginCaregiverScreen() {
 
     setLoading(true);
     try {
-      const res = await login(email, password);
+      const res = await login(email.trim(), password);
       if (!res.success) {
         setError(res.message);
         return;
@@ -84,218 +84,82 @@ export default function LoginCaregiverScreen() {
     }
   };
 
+  const goHome = () => router.replace("/");
+
   if (contextLoading || loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#4f46e5" />
-      </View>
-    );
+    return <Loading label="Entrando…" />;
   }
 
   if (userCaregiver) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.title}>Ya iniciaste sesión</Text>
-        <TouchableOpacity
-          style={styles.continueButton}
-          onPress={() => router.replace("/caregiver/speaker-selection")}
-        >
-          <Text style={styles.buttonText}>Continuar</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.logoutButton}
-          onPress={async () => {
-            await logout();
-            router.replace("/");
-          }}
-        >
-          <Text style={styles.buttonText}>Cerrar sesión</Text>
-        </TouchableOpacity>
-      </View>
+      <Screen title="Familia o cuidador" onBack={goHome}>
+        <EmptyState icon="family" title="Ya iniciaste sesión">
+          <Button
+            variant="primary"
+            icon="arrow"
+            label="Continuar"
+            onPress={() => router.replace("/caregiver/speaker-selection")}
+          />
+          <Button
+            variant="danger"
+            icon="logout"
+            label="Cerrar sesión"
+            onPress={async () => {
+              await logout();
+              router.replace("/");
+            }}
+          />
+        </EmptyState>
+      </Screen>
     );
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={styles.container}
-    >
-      <View style={styles.card}>
-        <Text style={styles.title}>Bienvenido</Text>
-        <Text style={styles.subtitle}>Ingresa tu cuenta para continuar</Text>
-
-        <TextInput
-          placeholder="Correo electrónico"
+    <Screen title="Inicia sesión" onBack={goHome} scroll>
+      <Card>
+        <Text style={text.muted}>
+          Entra con tu cuenta de familia o cuidador.
+        </Text>
+        <Field
+          label="Correo electrónico"
           value={email}
           onChangeText={setEmail}
-          style={styles.input}
           keyboardType="email-address"
           autoCapitalize="none"
+          autoComplete="email"
         />
-
-        <View style={styles.inputPasswordWrapper}>
-          <TextInput
-            placeholder="Contraseña"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry={!showPassword}
-            style={styles.inputPassword}
-          />
-          <TouchableOpacity
-            style={styles.eyeButton}
-            onPress={() => setShowPassword(!showPassword)}
-          >
-            <Ionicons
-              name={showPassword ? "eye-off" : "eye"}
-              size={24}
-              color="#666"
-            />
-          </TouchableOpacity>
-        </View>
-
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-
-        <TouchableOpacity style={styles.loginButton} onPress={handleLogin}>
-          {loading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.loginButtonText}>Iniciar Sesión</Text>
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.forgotButton}
+        <Field
+          label="Contraseña"
+          value={password}
+          onChangeText={setPassword}
+          secure
+          autoCapitalize="none"
+          autoComplete="current-password"
+          onSubmitEditing={handleLogin}
+        />
+        <Message>{error}</Message>
+        <Button variant="primary" label="Iniciar sesión" onPress={handleLogin} />
+        <LinkText
+          label="¿Olvidaste tu contraseña?"
           onPress={() => router.push("/forgot-password")}
-        >
-          <Text style={styles.forgotText}>¿Olvidaste tu contraseña?</Text>
-        </TouchableOpacity>
-
-        <View style={styles.registerContainer}>
-          <Text style={styles.registerText}>¿No tienes cuenta?</Text>
-          <TouchableOpacity
-            style={styles.registerButton}
-            onPress={() => router.push("/register-caregiver")}
-          >
-            <Text style={styles.registerButtonText}>Regístrate</Text>
-          </TouchableOpacity>
-        </View>
+        />
+      </Card>
+      <View style={styles.register}>
+        <Text style={text.muted}>¿No tienes cuenta?</Text>
+        <LinkText
+          label="Regístrate"
+          onPress={() => router.push("/register-caregiver")}
+        />
       </View>
-    </KeyboardAvoidingView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#f2f4f8",
-    padding: 16,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#f2f4f8",
-  },
-  card: {
-    width: "100%",
-    maxWidth: 400,
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    padding: 24,
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowOffset: { width: 0, height: 5 },
-    shadowRadius: 10,
-    elevation: 5,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: "bold",
-    textAlign: "center",
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: "#666",
-    textAlign: "center",
-    marginBottom: 24,
-  },
-  input: {
-    width: "100%",
-    height: 48,
-    borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 8,
-    marginBottom: 16,
-    paddingHorizontal: 12,
-    backgroundColor: "#fafafa",
-  },
-  inputPasswordWrapper: {
-    position: "relative",
-    width: "100%",
-    marginBottom: 16,
-  },
-  inputPassword: {
-    width: "100%",
-    height: 48,
-    borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    backgroundColor: "#fafafa",
-    paddingRight: 40, // espacio para el ojo
-  },
-  eyeButton: {
-    position: "absolute",
-    right: 10,
-    top: "50%",
-    transform: [{ translateY: -12 }],
-  },
-  error: { color: "#ff4d4f", marginBottom: 12, textAlign: "center" },
-  loginButton: {
-    backgroundColor: "#4f46e5",
-    paddingVertical: 14,
-    borderRadius: 8,
-    marginBottom: 12,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  loginButtonText: {
-    color: "#fff",
-    textAlign: "center",
-    fontWeight: "bold",
-    fontSize: 16,
-  },
-  forgotButton: { marginBottom: 24 },
-  forgotText: {
-    color: "#4f46e5",
-    textAlign: "center",
-    textDecorationLine: "underline",
-  },
-  registerContainer: {
+  register: {
     flexDirection: "row",
-    justifyContent: "center",
     alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
   },
-  registerText: { color: "#666", marginRight: 8 },
-  registerButton: {},
-  registerButtonText: { color: "#4f46e5", fontWeight: "bold" },
-  continueButton: {
-    backgroundColor: "#4f46e5",
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 8,
-    marginTop: 12,
-  },
-  logoutButton: {
-    backgroundColor: "#ff4d4f",
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 8,
-    marginTop: 12,
-  },
-  buttonText: { color: "#fff", fontWeight: "bold", textAlign: "center" },
 });
