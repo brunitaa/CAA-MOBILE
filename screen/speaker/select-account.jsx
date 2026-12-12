@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { CaregiverContext } from "../../context/caregiverContext";
+import { SelectedSpeakerContext } from "../../context/selectedSpeakerContext";
 import { SelectedSpeakerLoginContext } from "../../context/selectSpeakerLoginContext";
 import { getCaregiverToken } from "../../utils/tokenStorage";
 
@@ -21,6 +22,7 @@ export default function SpeakerLoginSelectionScreen() {
   const [caregiverToken, setCaregiverToken] = useState(null);
 
   const { getMySpeakers } = useContext(CaregiverContext);
+  const { setSelectedSpeaker } = useContext(SelectedSpeakerContext);
   const { selectSpeakerLogin, loading, selectedSpeaker } = useContext(
     SelectedSpeakerLoginContext
   );
@@ -50,7 +52,7 @@ export default function SpeakerLoginSelectionScreen() {
   const fetchSpeakers = async (id, token) => {
     setLoadingSpeakers(true);
     try {
-      const res = await getMySpeakers(id, token);
+      const res = await getMySpeakers(token);
       if (Array.isArray(res)) setSpeakers(res);
       else if (res.speakers) setSpeakers(res.speakers);
     } catch (error) {
@@ -74,6 +76,9 @@ export default function SpeakerLoginSelectionScreen() {
     );
 
     if (result.success) {
+      // El tablero usa esta persona para cargar, sugerir y guardar
+      const speaker = speakers.find((sp) => sp.id === speakerId);
+      await setSelectedSpeaker({ id: speakerId, username: speaker?.username });
       // Login exitoso: ir al Tablero
       router.replace("/speaker-grid");
     } else {

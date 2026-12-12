@@ -1,4 +1,4 @@
-import { createContext, useCallback, useState } from "react";
+import { createContext, useCallback, useEffect, useState } from "react";
 import {
   getSpeakersRequest,
   loginCaregiverRequest,
@@ -18,6 +18,16 @@ export const CaregiverProvider = ({ children }) => {
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
   const [speakers, setSpeakers] = useState([]);
+
+  // Al abrir la app, recupera la sesión guardada
+  useEffect(() => {
+    const restoreToken = async () => {
+      const storedToken = await getCaregiverToken();
+      if (storedToken) setToken((current) => current ?? storedToken);
+      setLoading(false);
+    };
+    restoreToken();
+  }, []);
 
   // Login
   const login = async (email, password) => {
@@ -43,7 +53,7 @@ export const CaregiverProvider = ({ children }) => {
   // Logout
   const logout = async () => {
     try {
-      await logoutRequest();
+      await logoutRequest(token);
     } catch (e) {
       console.warn("Logout error:", e);
     } finally {

@@ -1,11 +1,11 @@
 import { SelectedSpeakerContext } from "@/context/selectedSpeakerContext";
 import { Picker } from "@react-native-picker/picker";
+import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import React, { useContext, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,6 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { CaregiverContext } from "../context/caregiverContext";
 import { PictogramContext } from "../context/pictogramContext";
 
 export default function PictogramForm({
@@ -22,6 +23,7 @@ export default function PictogramForm({
 }) {
   const { createPictogram, updatePictogramCaregiver, posList } =
     useContext(PictogramContext);
+  const { token } = useContext(CaregiverContext);
   const { selectedSpeaker } = useContext(SelectedSpeakerContext);
   console.log(selectedSpeaker);
   const currentSpeakerId = selectedSpeaker?.id;
@@ -39,7 +41,12 @@ export default function PictogramForm({
       setFormData({
         name: pictogram.name || "",
         posId: pictogram.pictogramPos?.find((p) => p.isPrimary)?.posId || null,
-        image: pictogram.imageUrl ? { uri: pictogram.imageUrl } : null,
+        image: pictogram.imageUrl
+          ? {
+              uri: pictogram.imageUrl,
+              headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+            }
+          : null,
         speakerId: currentSpeakerId,
       });
     }
@@ -146,9 +153,9 @@ export default function PictogramForm({
         <View style={styles.previewContainer}>
           <Text style={{ marginBottom: 6 }}>Previsualización:</Text>
           <Image
-            source={{ uri: formData.image.uri }}
+            source={formData.image}
             style={styles.imagePreview}
-            resizeMode="contain"
+            contentFit="contain"
           />
         </View>
       )}

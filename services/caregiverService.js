@@ -27,9 +27,11 @@ export const changePasswordRequest = async (user) =>
 export const getProfileRequest = async () => api.get("/auth/profile");
 
 // Validar token
-export const validateTokenRequest = async () => {
+export const validateTokenRequest = async (token) => {
   try {
-    const res = await api.get("/auth/validate");
+    const res = await api.get("/auth/validate", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
     return res.data;
   } catch (error) {
     console.error("Error validando token:", error.response?.data || error);
@@ -38,7 +40,10 @@ export const validateTokenRequest = async () => {
 };
 
 // Logout
-export const logoutRequest = async () => api.post("/auth/logout");
+export const logoutRequest = async (token) =>
+  api.post("/auth/logout", null, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
 
 export const getSpeakersRequest = (token) => {
   return api.get("/speaker/my-speakers", {

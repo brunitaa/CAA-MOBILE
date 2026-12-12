@@ -1,5 +1,7 @@
-import React from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { Image } from "expo-image";
+import React, { useContext } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { CaregiverContext } from "../context/caregiverContext";
 
 type Pictogram = {
   id: number | string;
@@ -14,9 +16,14 @@ type PictogramItemProps = {
 };
 
 const PictogramItem: React.FC<PictogramItemProps> = ({ pictogram, size }) => {
+  const { token } = useContext(CaregiverContext) as { token: string | null };
+  // /uploads exige sesión y <Image> no envía la cookie
   const imageSource =
     pictogram.imageUrl && pictogram.imageUrl.length > 0
-      ? { uri: pictogram.imageUrl }
+      ? {
+          uri: pictogram.imageUrl,
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        }
       : require("../assets/images/icon.png"); // fallback local
 
   return (
@@ -34,7 +41,7 @@ const PictogramItem: React.FC<PictogramItemProps> = ({ pictogram, size }) => {
         <Image
           source={imageSource}
           style={[styles.image, { width: size * 0.6, height: size * 0.6 }]}
-          resizeMode="contain"
+          contentFit="contain"
         />
       </View>
       <Text style={styles.text} numberOfLines={2}>

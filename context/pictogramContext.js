@@ -166,11 +166,6 @@ export const PictogramProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    console.log(
-      "[PictogramProvider] useEffect token/selectedSpeaker:",
-      token,
-      selectedSpeaker
-    );
     if (token && selectedSpeaker) {
       loadPictograms();
       loadDropdowns();
