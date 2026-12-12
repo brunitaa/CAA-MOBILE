@@ -24,7 +24,13 @@ export default function RootLayout() {
                   <SelectedGridProvider>
                     <SelectedSpeakerLoginProvider>
                       <SentenceProvider>
-                        <Stack screenOptions={{ headerShown: false }} />
+                        <Stack screenOptions={{ headerShown: false }}>
+                          {/* Del tablero se sale con sus botones, no deslizando sin querer */}
+                          <Stack.Screen
+                            name="speaker-grid"
+                            options={{ gestureEnabled: false }}
+                          />
+                        </Stack>
                         <StatusBar style="dark" />
                       </SentenceProvider>
                     </SelectedSpeakerLoginProvider>

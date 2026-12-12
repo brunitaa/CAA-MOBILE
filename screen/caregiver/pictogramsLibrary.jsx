@@ -27,7 +27,7 @@ const GAP = 10;
 const PADDING = 16;
 const REFRESH_MS = 10000;
 
-export default function PictogramLibraryScreen() {
+export default function PictogramLibraryScreen({ onBack }) {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { libraryPictograms, loading, loadPictograms } =
@@ -37,7 +37,7 @@ export default function PictogramLibraryScreen() {
   const { largePictograms } = usePreferences();
 
   const [search, setSearch] = useState("");
-  const [onlyOwn, setOnlyOwn] = useState(false);
+  const [onlyOwn, setOnlyOwn] = useState(Boolean(onBack));
   const [refreshing, setRefreshing] = useState(false);
 
   // Carga al entrar y refresco automático
@@ -85,7 +85,12 @@ export default function PictogramLibraryScreen() {
   };
 
   return (
-    <Screen title="Pictogramas" subtitle={selectedSpeaker.username} tab>
+    <Screen
+      title={onBack ? "Mis pictogramas" : "Pictogramas"}
+      subtitle={selectedSpeaker.username}
+      onBack={onBack}
+      tab={!onBack}
+    >
       <View style={styles.tools}>
         <SearchField
           placeholder="Buscar pictogramas"

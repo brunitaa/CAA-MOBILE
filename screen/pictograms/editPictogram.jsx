@@ -15,7 +15,7 @@ export default function EditPictogramScreen() {
           <Button
             variant="primary"
             label="Ver pictogramas"
-            onPress={() => router.replace("/caregiver/pictograms")}
+            onPress={() => router.dismissTo("/caregiver/pictograms")}
           />
         </EmptyState>
       </Screen>

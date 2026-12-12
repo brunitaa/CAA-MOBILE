@@ -82,7 +82,7 @@ export default function SpeakerLoginSelectionScreen() {
     return <Loading label={entering ? "Abriendo tu tablero…" : "Cargando…"} />;
   }
 
-  const goHome = () => router.replace("/");
+  const goHome = () => router.dismissTo("/");
 
   if (status === "signedOut") {
     return (

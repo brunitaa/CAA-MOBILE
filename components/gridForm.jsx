@@ -87,7 +87,9 @@ export default function GridForm({ grid = null }) {
         .map((p) => p.originalId)
     );
     const list = pictograms.filter(
-      (p) => initial.has(p.id) || (!p.isBoardCopy && !replaced.has(p.id))
+      (p) =>
+        initial.has(p.id) ||
+        (!p.isBoardCopy && !p.isDuplicate && !replaced.has(p.id))
     );
     list.sort((a, b) => Number(initial.has(b.id)) - Number(initial.has(a.id)));
     return { options: list, copyOf: copies };
@@ -160,7 +162,7 @@ export default function GridForm({ grid = null }) {
           <Button
             variant="primary"
             label="Ver personas"
-            onPress={() => router.replace("/caregiver/speaker-selection")}
+            onPress={() => router.dismissTo("/caregiver/speaker-selection")}
           />
         </EmptyState>
       </Screen>

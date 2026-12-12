@@ -82,7 +82,7 @@ export default function RegisterCaregiverScreen() {
             variant="primary"
             icon="arrow"
             label="Iniciar sesión"
-            onPress={() => router.replace("/login")}
+            onPress={() => router.dismissTo("/login")}
           />
         </Card>
       </Screen>
@@ -165,7 +165,7 @@ export default function RegisterCaregiverScreen() {
         />
         <LinkText
           label="Ya tengo cuenta"
-          onPress={() => router.replace("/login")}
+          onPress={() => router.dismissTo("/login")}
         />
       </Card>
     </Screen>

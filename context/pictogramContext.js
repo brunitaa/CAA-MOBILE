@@ -1,9 +1,10 @@
+import { Image } from "expo-image";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import {
   PictogramService,
   createPictogramRequest,
 } from "../services/pictogramService";
-import { SERVER_URL } from "../constants/server";
+import { imageUrlFor } from "../utils/pictogramImage";
 import { CaregiverContext } from "./caregiverContext";
 import { SelectedSpeakerContext } from "./selectedSpeakerContext";
 
@@ -13,29 +14,70 @@ const attachImageUrl = (pictogram) => {
   const primaryPos = pictogram.pictogramPos?.find((p) => p.isPrimary);
   return {
     ...pictogram,
-    imageUrl: pictogram.image?.url
-      ? `${SERVER_URL}${pictogram.image.url}`
-      : undefined,
+    imageUrl: imageUrlFor(pictogram.image?.url),
     posName: primaryPos?.pos?.name ?? null,
   };
 };
 
 /**
- * Al poner un pictograma general en un tablero, el servidor guarda una copia para la persona, sin categoría.
- * La copia toma la categoría del original y se marca (isBoardCopy) para no mostrarla repetida en la biblioteca.
+ * Al poner un pictograma general en un tablero, el servidor guarda una copia para la persona, normalmente sin categoría.
+ * La copia toma la categoría del original y, si es igual que él, se marca (isBoardCopy) para no mostrarla repetida en la biblioteca.
+ * Entre los generales hay nombres repetidos: se muestra el más antiguo y el resto se marca (isDuplicate).
  */
 const normalizeList = (list) => {
   const items = list.map(attachImageUrl);
   const byId = new Map(items.map((p) => [p.id, p]));
+  const firstByName = new Map();
+  for (const p of items) {
+    if (p.userId) continue;
+    const name = p.name.trim().toLowerCase();
+    const first = firstByName.get(name);
+    if (!first || p.id < first.id) firstByName.set(name, p);
+  }
   return items.map((p) => {
+    if (!p.userId && firstByName.get(p.name.trim().toLowerCase()) !== p)
+      return { ...p, isDuplicate: true };
     const original = p.originalId ? byId.get(p.originalId) : null;
-    if (!original || p.posName) return p;
+    if (!original) return p;
+    const posName = p.posName ?? original.posName;
     return {
       ...p,
-      posName: original.posName,
-      isBoardCopy: p.name === original.name && p.imageId === original.imageId,
+      posName,
+      // Si cambió el nombre, el dibujo o la categoría, ya es un pictograma propio
+      isBoardCopy:
+        p.name === original.name &&
+        p.imageId === original.imageId &&
+        posName === original.posName,
     };
   });
+};
+
+const savedImages = new Set(); // dibujos ya guardados desde que se abrió la app
+let savingImages = false;
+
+/**
+ * Guarda en el dispositivo los dibujos generales (unos 3 MB) para que luego se vean sin conexión.
+ * Espera a que el tablero esté abierto y va por tandas: pedirlos todos a la vez retrasa la pantalla.
+ */
+const saveGeneralImages = async (list) => {
+  if (savingImages) return;
+  savingImages = true;
+  try {
+    const pending = [...new Set(list.map((p) => p.imageUrl))].filter(
+      (url) =>
+        url?.startsWith("https://static.arasaac.org/") && !savedImages.has(url)
+    );
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    for (let i = 0; i < pending.length; i += 10) {
+      const batch = pending.slice(i, i + 10);
+      if (!(await Image.prefetch(batch, "disk"))) return; // sin conexión: se reintenta en la próxima carga
+      batch.forEach((url) => savedImages.add(url));
+    }
+  } catch {
+    // se descargarán al mostrarse
+  } finally {
+    savingImages = false;
+  }
 };
 
 export const PictogramProvider = ({ children }) => {
@@ -60,7 +102,9 @@ export const PictogramProvider = ({ children }) => {
       const all = await pictogramService.getAllPictogramsRequest(
         selectedSpeaker
       );
-      setPictograms(normalizeList(all));
+      const list = normalizeList(all);
+      setPictograms(list);
+      saveGeneralImages(list);
 
       // Pictogramas archivados
       const archived = await pictogramService.getArchivedPictogramsRequest(
@@ -170,7 +214,7 @@ export const PictogramProvider = ({ children }) => {
   }, [token, selectedSpeaker]);
 
   const libraryPictograms = useMemo(
-    () => pictograms.filter((p) => !p.isBoardCopy),
+    () => pictograms.filter((p) => !p.isBoardCopy && !p.isDuplicate),
     [pictograms]
   );
 

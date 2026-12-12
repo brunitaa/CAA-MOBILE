@@ -153,7 +153,8 @@ export default function SpeakerDashboardScreen() {
         variant="primary"
         icon="grid"
         label="Abrir el tablero"
-        onPress={() => router.push("/account-selection")}
+        // Sustituye la zona del cuidador: desde el tablero no se vuelve a ella sin querer
+        onPress={() => router.replace("/account-selection")}
       />
     </Screen>
   );

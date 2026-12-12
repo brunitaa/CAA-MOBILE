@@ -84,7 +84,7 @@ export default function LoginCaregiverScreen() {
     }
   };
 
-  const goHome = () => router.replace("/");
+  const goHome = () => router.dismissTo("/");
 
   if (contextLoading || loading) {
     return <Loading label="Entrando…" />;
@@ -106,7 +106,7 @@ export default function LoginCaregiverScreen() {
             label="Cerrar sesión"
             onPress={async () => {
               await logout();
-              router.replace("/");
+              router.dismissTo("/");
             }}
           />
         </EmptyState>

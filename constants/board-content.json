@@ -1,0 +1,762 @@
+{
+  "suggestions": {
+    "start": [
+      "yo",
+      "quiero",
+      "necesito",
+      "estoy",
+      "tengo"
+    ],
+    "replies": {
+      "agua": [
+        "más",
+        "fría",
+        "quiero",
+        "por favor",
+        "gracias"
+      ],
+      "cansado": [
+        "necesito",
+        "descansar",
+        "dormir",
+        "y",
+        "por favor"
+      ],
+      "dolor": [
+        "necesito",
+        "ayuda",
+        "descansar",
+        "y",
+        "por favor"
+      ],
+      "triste": [
+        "necesito",
+        "ayuda",
+        "con",
+        "y",
+        "descansar"
+      ],
+      "feliz": [
+        "y",
+        "quiero",
+        "jugar",
+        "con",
+        "gracias"
+      ],
+      "quiero": [
+        "beber",
+        "comer",
+        "jugar",
+        "necesito",
+        "tener"
+      ],
+      "estoy": [
+        "feliz",
+        "triste",
+        "cansado",
+        "asustado",
+        "enojado"
+      ],
+      "más": [
+        "agua",
+        "jugo",
+        "leche",
+        "pan",
+        "por favor"
+      ],
+      "beber": [
+        "agua",
+        "jugo",
+        "leche",
+        "café",
+        "más"
+      ],
+      "comer": [
+        "manzana",
+        "pan",
+        "galleta",
+        "plátano",
+        "más"
+      ],
+      "jugar": [
+        "con",
+        "en",
+        "y",
+        "más",
+        "por favor"
+      ],
+      "yo": [
+        "quiero",
+        "necesito",
+        "estoy",
+        "tengo",
+        "ir"
+      ],
+      "en": [
+        "casa",
+        "escuela",
+        "baño",
+        "parque",
+        "comedor"
+      ],
+      "a": [
+        "casa",
+        "escuela",
+        "comer",
+        "jugar",
+        "dormir"
+      ],
+      "con": [
+        "mamá",
+        "papá",
+        "mi",
+        "un",
+        "amigo"
+      ],
+      "tener": [
+        "un",
+        "hambre",
+        "sed",
+        "sueño",
+        "más"
+      ],
+      "sed": [
+        "quiero",
+        "beber",
+        "necesito",
+        "y",
+        "por favor"
+      ],
+      "gracias": [
+        "sí",
+        "no",
+        "y",
+        "quiero",
+        "estoy"
+      ],
+      "ir": [
+        "a",
+        "al",
+        "casa",
+        "escuela",
+        "parque"
+      ],
+      "por favor": [
+        "gracias",
+        "sí",
+        "no",
+        "quiero",
+        "necesito"
+      ],
+      "un": [
+        "perro",
+        "gato",
+        "pájaro",
+        "vaso",
+        "libro"
+      ],
+      "y": [
+        "quiero",
+        "necesito",
+        "beber",
+        "comer",
+        "jugar"
+      ],
+      "al": [
+        "baño",
+        "parque",
+        "comedor",
+        "hospital",
+        "amigo"
+      ],
+      "mi": [
+        "mochila",
+        "libro",
+        "pelota",
+        "mamá",
+        "papá"
+      ],
+      "tengo": [
+        "hambre",
+        "sed",
+        "sueño",
+        "dolor",
+        "un"
+      ],
+      "hambre": [
+        "quiero",
+        "comer",
+        "necesito",
+        "y",
+        "por favor"
+      ],
+      "necesito": [
+        "ayuda",
+        "ir",
+        "descansar",
+        "mi",
+        "agua"
+      ],
+      "perro": [
+        "grande",
+        "pequeño",
+        "y",
+        "por favor",
+        "gracias"
+      ],
+      "gato": [
+        "grande",
+        "pequeño",
+        "y",
+        "por favor",
+        "gracias"
+      ],
+      "pájaro": [
+        "grande",
+        "pequeño",
+        "y",
+        "por favor",
+        "gracias"
+      ]
+    },
+    "byTone": {
+      "pronoun": [
+        "yo",
+        "quiero",
+        "necesito",
+        "estoy",
+        "tengo"
+      ],
+      "verb": [
+        "y",
+        "en",
+        "con",
+        "por favor",
+        "gracias"
+      ],
+      "noun": [
+        "más",
+        "por favor",
+        "gracias",
+        "y",
+        "quiero"
+      ],
+      "adjective": [
+        "por favor",
+        "y",
+        "necesito",
+        "gracias",
+        "quiero"
+      ],
+      "social": [
+        "gracias",
+        "quiero",
+        "necesito",
+        "estoy",
+        "y"
+      ],
+      "link": [
+        "quiero",
+        "necesito",
+        "estoy",
+        "tengo",
+        "por favor"
+      ]
+    }
+  },
+  "examples": [
+    {
+      "name": "Necesidades",
+      "sentences": [
+        {
+          "label": "Quiero tomar un vaso de agua.",
+          "words": [
+            "quiero",
+            "tomar",
+            "un",
+            "vaso",
+            "de",
+            "agua"
+          ]
+        },
+        {
+          "label": "Tengo hambre y quiero comer.",
+          "words": [
+            "tengo hambre",
+            "y",
+            "quiero",
+            "comer"
+          ]
+        },
+        {
+          "label": "Tengo sed.",
+          "words": [
+            "tengo sed"
+          ]
+        },
+        {
+          "label": "Necesito ir al baño.",
+          "words": [
+            "necesito",
+            "ir al baño"
+          ]
+        },
+        {
+          "label": "Quiero dormir un poco.",
+          "words": [
+            "quiero",
+            "dormir",
+            "un",
+            "poco"
+          ]
+        },
+        {
+          "label": "Tengo frío, quiero una manta.",
+          "words": [
+            "tengo frío",
+            "quiero",
+            "una",
+            "manta"
+          ]
+        },
+        {
+          "label": "Necesito descansar.",
+          "words": [
+            "necesito",
+            "descansar"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Familia",
+      "sentences": [
+        {
+          "label": "Quiero estar con mi mamá.",
+          "words": [
+            "quiero",
+            "estar",
+            "con",
+            "mi",
+            "mamá"
+          ]
+        },
+        {
+          "label": "Quiero jugar con mi hermano.",
+          "words": [
+            "quiero",
+            "jugar",
+            "con",
+            "mi",
+            "hermano"
+          ]
+        },
+        {
+          "label": "Quiero llamar a mi papá.",
+          "words": [
+            "quiero",
+            "llamar",
+            "a",
+            "mi",
+            "papá"
+          ]
+        },
+        {
+          "label": "Extraño a mi abuela.",
+          "words": [
+            "extraño",
+            "a",
+            "mi",
+            "abuela"
+          ]
+        },
+        {
+          "label": "Quiero visitar a mi familia.",
+          "words": [
+            "quiero",
+            "visitar",
+            "a",
+            "mi",
+            "familia"
+          ]
+        },
+        {
+          "label": "Quiero hablar con mi amiga.",
+          "words": [
+            "quiero",
+            "hablar",
+            "con",
+            "mi",
+            "amiga"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Emociones",
+      "sentences": [
+        {
+          "label": "Hoy estoy muy feliz.",
+          "words": [
+            "hoy",
+            "estoy",
+            "muy",
+            "feliz"
+          ]
+        },
+        {
+          "label": "Estoy triste y necesito compañía.",
+          "words": [
+            "estoy",
+            "triste",
+            "y",
+            "necesito",
+            "compañía"
+          ]
+        },
+        {
+          "label": "Estoy enojado.",
+          "words": [
+            "estoy",
+            "enojado"
+          ]
+        },
+        {
+          "label": "Tengo miedo.",
+          "words": [
+            "tengo",
+            "miedo"
+          ]
+        },
+        {
+          "label": "Estoy aburrido, quiero jugar.",
+          "words": [
+            "estoy",
+            "aburrido",
+            "quiero",
+            "jugar"
+          ]
+        },
+        {
+          "label": "No me gusta esta actividad.",
+          "words": [
+            "no me gusta",
+            "esta",
+            "actividad"
+          ]
+        },
+        {
+          "label": "Estoy emocionado por mañana.",
+          "words": [
+            "estoy",
+            "emocionado",
+            "por",
+            "mañana"
+          ]
+        },
+        {
+          "label": "Estoy orgulloso de mí.",
+          "words": [
+            "estoy",
+            "orgulloso",
+            "de",
+            "mí"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Alimentación",
+      "sentences": [
+        {
+          "label": "Quiero comer arroz con pollo.",
+          "words": [
+            "quiero",
+            "comer",
+            "arroz",
+            "con",
+            "pollo"
+          ]
+        },
+        {
+          "label": "Me gusta mucho la fruta.",
+          "words": [
+            "me gusta",
+            "mucho",
+            "la",
+            "fruta"
+          ]
+        },
+        {
+          "label": "No quiero tomar leche.",
+          "words": [
+            "no quiero",
+            "tomar",
+            "leche"
+          ]
+        },
+        {
+          "label": "Quiero una galleta.",
+          "words": [
+            "quiero",
+            "una",
+            "galleta"
+          ]
+        },
+        {
+          "label": "Prefiero comer una manzana.",
+          "words": [
+            "prefiero",
+            "comer",
+            "una",
+            "manzana"
+          ]
+        },
+        {
+          "label": "Quiero más jugo.",
+          "words": [
+            "quiero más",
+            "jugo"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Escuela",
+      "sentences": [
+        {
+          "label": "Quiero ir a la escuela.",
+          "words": [
+            "quiero",
+            "ir",
+            "a",
+            "la",
+            "escuela"
+          ]
+        },
+        {
+          "label": "Necesito mi cuaderno y mi lápiz.",
+          "words": [
+            "necesito",
+            "mi",
+            "cuaderno",
+            "y",
+            "mi",
+            "lápiz"
+          ]
+        },
+        {
+          "label": "Quiero leer un libro.",
+          "words": [
+            "quiero",
+            "leer",
+            "un",
+            "libro"
+          ]
+        },
+        {
+          "label": "No entiendo la tarea.",
+          "words": [
+            "no entiendo",
+            "la",
+            "tarea"
+          ]
+        },
+        {
+          "label": "Necesito ayuda de mi profesora.",
+          "words": [
+            "necesito ayuda",
+            "de",
+            "mi",
+            "profesora"
+          ]
+        },
+        {
+          "label": "Ya terminé mi actividad.",
+          "words": [
+            "ya terminé",
+            "mi",
+            "actividad"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Entretenimiento",
+      "sentences": [
+        {
+          "label": "Quiero jugar fútbol.",
+          "words": [
+            "quiero",
+            "jugar fútbol"
+          ]
+        },
+        {
+          "label": "Vamos al parque.",
+          "words": [
+            "vamos",
+            "al",
+            "parque"
+          ]
+        },
+        {
+          "label": "Quiero escuchar música.",
+          "words": [
+            "quiero",
+            "escuchar música"
+          ]
+        },
+        {
+          "label": "Me gustaría ver una película.",
+          "words": [
+            "me gustaría",
+            "ver una película"
+          ]
+        },
+        {
+          "label": "Quiero andar en bicicleta.",
+          "words": [
+            "quiero",
+            "andar en bicicleta"
+          ]
+        },
+        {
+          "label": "Vamos a jugar juntos.",
+          "words": [
+            "vamos",
+            "a",
+            "jugar",
+            "juntos"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Salud",
+      "sentences": [
+        {
+          "label": "Me duele la cabeza.",
+          "words": [
+            "me duele",
+            "la",
+            "cabeza"
+          ]
+        },
+        {
+          "label": "Me duele el estómago.",
+          "words": [
+            "me duele",
+            "el",
+            "estómago"
+          ]
+        },
+        {
+          "label": "No me siento bien.",
+          "words": [
+            "no me siento bien"
+          ]
+        },
+        {
+          "label": "Necesito ir al doctor.",
+          "words": [
+            "necesito",
+            "ir",
+            "al",
+            "doctor"
+          ]
+        },
+        {
+          "label": "Quiero tomar mi medicina.",
+          "words": [
+            "quiero",
+            "tomar",
+            "mi",
+            "medicina"
+          ]
+        },
+        {
+          "label": "Quiero que me acompañes.",
+          "words": [
+            "quiero",
+            "que",
+            "me",
+            "acompañes"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Preguntas",
+      "sentences": [
+        {
+          "label": "¿Dónde está mi mochila?",
+          "words": [
+            "dónde",
+            "está",
+            "mi",
+            "mochila"
+          ]
+        },
+        {
+          "label": "¿Quién viene hoy?",
+          "words": [
+            "quién",
+            "viene",
+            "hoy"
+          ]
+        },
+        {
+          "label": "¿Qué vamos a comer?",
+          "words": [
+            "qué",
+            "vamos",
+            "a",
+            "comer"
+          ]
+        },
+        {
+          "label": "¿Cuándo vamos a salir?",
+          "words": [
+            "cuándo",
+            "vamos",
+            "a",
+            "salir"
+          ]
+        },
+        {
+          "label": "¿Puedo ir contigo?",
+          "words": [
+            "puedo",
+            "ir",
+            "contigo"
+          ]
+        },
+        {
+          "label": "¿Me puedes ayudar?",
+          "words": [
+            "me",
+            "puedes",
+            "ayudar"
+          ]
+        },
+        {
+          "label": "¿Dónde está mi juguete?",
+          "words": [
+            "dónde",
+            "está",
+            "mi",
+            "juguete"
+          ]
+        },
+        {
+          "label": "¿Podemos hacerlo otra vez?",
+          "words": [
+            "podemos",
+            "hacerlo",
+            "otra vez"
+          ]
+        }
+      ]
+    }
+  ]
+}

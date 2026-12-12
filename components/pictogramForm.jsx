@@ -9,6 +9,7 @@ import { useGrid } from "../context/gridContext";
 import { PictogramContext } from "../context/pictogramContext";
 import { SelectedSpeakerContext } from "../context/selectedSpeakerContext";
 import { changeGridPictograms } from "../services/gridPictogramService";
+import { imageSource } from "../utils/pictogramImage";
 import Icon from "./ui/icon";
 import {
   Button,
@@ -141,7 +142,7 @@ export default function PictogramForm({ pictogram = null }) {
           <Button
             variant="primary"
             label="Ver personas"
-            onPress={() => router.replace("/caregiver/speaker-selection")}
+            onPress={() => router.dismissTo("/caregiver/speaker-selection")}
           />
         </EmptyState>
       </Screen>
@@ -151,10 +152,7 @@ export default function PictogramForm({ pictogram = null }) {
   const source = photo
     ? { uri: photo.uri }
     : pictogram?.imageUrl
-    ? {
-        uri: pictogram.imageUrl,
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      }
+    ? imageSource(pictogram.imageUrl, token)
     : null;
   const tone = toneForPos(posList.find((pos) => pos.id === posId)?.name);
 

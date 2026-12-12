@@ -1,6 +1,14 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useContext, useMemo, useRef, useState } from "react";
 import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  BackHandler,
   FlatList,
   Pressable,
   ScrollView,
@@ -10,15 +18,15 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import ExamplesDialog from "../../components/examplesDialog";
 import PictogramItem from "../../components/pictogram";
 import PreferencesPanel from "../../components/preferencesPanel";
 import Icon from "../../components/ui/icon";
 import {
+  Brand,
   Button,
-  Chip,
   Dialog,
   EmptyState,
-  IconButton,
   Loading,
   Message,
   text,
@@ -29,31 +37,67 @@ import { usePreferences } from "../../context/preferencesContext";
 import { useSelectedGrid } from "../../context/selectedGridContext";
 import { SelectedSpeakerContext } from "../../context/selectedSpeakerContext";
 import { useSentence } from "../../context/sentenceContext";
+import { useRequireSession } from "../../hooks/use-require-session";
 import { useSpeech } from "../../hooks/use-speech";
 import { getAllGrids, getSpeakerGrids } from "../../services/gridService";
 import { logSuggestedPictograms } from "../../services/interactionService";
 import { predictPictograms } from "../../services/predictionService";
 import { columnsFor, toRows } from "../../utils/pictogramGrid";
+import { displayName } from "../../utils/pictogramImage";
+import { nameKey, suggestNames } from "../../utils/suggestions";
 import { getSpeakerToken } from "../../utils/tokenStorage";
 
 const ALL = "all";
 const MAX_SUGGESTIONS = 5;
+const MAX_WIDTH = 1440;
 const GAP = 10;
-const PADDING = 14;
 
 const navItems = [
-  { key: "pictograms", label: "Pictogramas", icon: "grid" },
-  { key: "boards", label: "Tableros", icon: "boards" },
-  { key: "create", label: "Crear", icon: "plus" },
-  { key: "profile", label: "Perfil", icon: "user" },
+  { key: "pictograms", label: "Pictogramas", icon: "grid", share: 1.25 },
+  { key: "boards", label: "Tableros", icon: "boards", share: 1 },
+  { key: "create", label: "Crear", icon: "plus", share: 0.85 },
+  { key: "profile", label: "Perfil", icon: "user", share: 0.85 },
 ];
 
 const phraseText = (phrase) => phrase.map((p) => p.name).join(" ");
+const isGeneral = (grid) => grid.isGlobal || !grid.userId;
+
+function PhraseButton({ icon, label, onPress, disabled, primary = false }) {
+  const color = disabled
+    ? primary
+      ? palette.disabledText
+      : "#625a70"
+    : primary
+    ? "#fff"
+    : palette.textButton;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.phraseButton,
+        primary && styles.phraseButtonPrimary,
+        pressed && {
+          backgroundColor: primary ? palette.primaryPressed : palette.soft,
+        },
+        disabled && {
+          borderColor: "#ded8eb",
+          backgroundColor: primary ? palette.disabled : "#f6f4f9",
+        },
+      ]}
+    >
+      <Icon name={icon} size={28} color={color} />
+    </Pressable>
+  );
+}
 
 export default function SpeakerBoardScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const { selectedSpeaker } = useContext(SelectedSpeakerContext);
   const { pictograms, libraryPictograms, loadPictograms, loading } =
     useContext(PictogramContext);
@@ -63,20 +107,37 @@ export default function SpeakerBoardScreen() {
   const { speaking, wordIndex, error: speechError, speak, stop } = useSpeech();
 
   const [phrase, setPhrase] = useState([]);
-  const [suggestedIds, setSuggestedIds] = useState([]);
+  const [exampleLabel, setExampleLabel] = useState(null); // texto del ejemplo cargado, hasta que se modifica
+  const [prediction, setPrediction] = useState({ input: "", ids: [] });
   const [grids, setGrids] = useState([]);
+  const [gridsLoaded, setGridsLoaded] = useState(false);
   const [gridsError, setGridsError] = useState(false);
-  const [activeKey, setActiveKey] = useState(ALL);
-  const [dialog, setDialog] = useState(null); // boards | create | profile
+  const [activeKey, setActiveKey] = useState(null); // null: el primer tablero
+  const [dialog, setDialog] = useState(null); // boards | examples | create | profile
 
   const listRef = useRef(null);
   const trayRef = useRef(null);
-  const suggestionsHeight = useRef(0);
+  const tabsRef = useRef(null);
+  const tabPositions = useRef({});
+  const headerHeight = useRef(0);
   const scrollOffset = useRef(0);
   // Identifica la última predicción pedida: una respuesta lenta de una frase anterior no debe pisar a la actual
   const lastPredictionRequest = useRef(0);
 
   const speakerId = selectedSpeaker?.id;
+
+  useRequireSession();
+
+  // El botón atrás de Android no saca del tablero; en iPhone y iPad, el gesto se desactiva en app/_layout
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => true
+      );
+      return () => subscription.remove();
+    }, [])
+  );
 
   const loadBoards = async (isActive) => {
     try {
@@ -90,6 +151,8 @@ export default function SpeakerBoardScreen() {
     } catch (err) {
       console.warn("No se pudieron cargar los tableros:", err?.message);
       if (isActive()) setGridsError(true);
+    } finally {
+      if (isActive()) setGridsLoaded(true);
     }
   };
 
@@ -109,72 +172,125 @@ export default function SpeakerBoardScreen() {
     () => new Map(pictograms.map((p) => [p.id, p])),
     [pictograms]
   );
+  // Si un pictograma propio se llama como uno general, las sugerencias y los ejemplos usan el general
+  const byName = useMemo(() => {
+    const ownFirst = [...libraryPictograms].sort(
+      (a, b) => Number(Boolean(b.userId)) - Number(Boolean(a.userId))
+    );
+    return new Map(ownFirst.map((p) => [nameKey(p), p]));
+  }, [libraryPictograms]);
 
-  const activeGrid = grids.find((grid) => grid.id === activeKey) ?? null;
-  const activeName = activeGrid?.name ?? "Todos";
+  // Pestañas: los tableros generales, en el orden del servidor. Los propios y "Todos" se abren desde Tableros
+  const generalGrids = grids.filter(
+    (grid) => isGeneral(grid) && grid.gridPictograms?.length
+  );
+  const boardOptions = [
+    ...generalGrids,
+    ...grids.filter((grid) => !isGeneral(grid)),
+    { id: ALL, name: "Todos los pictogramas" },
+  ];
+  const activeBoard =
+    boardOptions.find((option) => option.id === activeKey) ?? boardOptions[0];
+  const activeGrid = activeBoard.id === ALL ? null : activeBoard;
+  const tabs = generalGrids.includes(activeBoard)
+    ? generalGrids
+    : [...generalGrids, activeBoard];
 
-  const visiblePictograms = useMemo(() => {
-    if (!activeGrid) return libraryPictograms;
-    return [...(activeGrid.gridPictograms ?? [])]
-      .sort((a, b) => a.position - b.position)
-      .map((item) => byId.get(item.pictogramId))
-      .filter(Boolean);
-  }, [activeGrid, byId, libraryPictograms]);
+  const visiblePictograms = activeGrid
+    ? [...(activeGrid.gridPictograms ?? [])]
+        .sort((a, b) => a.position - b.position)
+        .map((item) => byId.get(item.pictogramId))
+        .filter(Boolean)
+    : libraryPictograms;
 
-  const suggestions = suggestedIds
-    .map((id) => byId.get(id))
-    .filter(Boolean)
-    .slice(0, MAX_SUGGESTIONS);
+  // Primero lo que predice el servidor para esta frase; si falta, las reglas del diseño
+  const suggestions = [
+    ...new Map(
+      [
+        ...(prediction.input && prediction.input === phraseText(phrase)
+          ? prediction.ids.map((id) => byId.get(id))
+          : []),
+        ...suggestNames(phrase).map((name) => byName.get(name)),
+      ]
+        .filter(Boolean)
+        .map((p) => [nameKey(p), p])
+    ).values(),
+  ].slice(0, MAX_SUGGESTIONS);
+
+  const available = width - insets.left - insets.right;
+  const padding =
+    (width >= 1024 ? 40 : width >= 640 ? 28 : 16) +
+    Math.max(0, (available - MAX_WIDTH) / 2);
+  const contentWidth = available - padding * 2;
+  const wide = width >= 760; // la frase y sus botones, en una fila
+  const wrapTabs = width >= 840;
 
   const columns = columnsFor(width, largePictograms);
-  const itemSize = Math.floor(
-    (width - insets.left - insets.right - PADDING * 2 - GAP * (columns - 1)) /
-      columns
+  const itemSize = Math.floor((contentWidth - GAP * (columns - 1)) / columns);
+  const suggestionColumns = width >= 600 ? 5 : width >= 400 ? 3 : 2;
+  const suggestionSize = Math.floor(
+    (contentWidth - 26 - GAP * (suggestionColumns - 1)) / suggestionColumns
   );
-  const rows = useMemo(
-    () => toRows(visiblePictograms, columns),
-    [visiblePictograms, columns]
-  );
-  const usedNames = new Set(phrase.map((p) => p.name));
+  const dialogColumn =
+    width >= 640 ? (Math.min(704, width - 32) - 40 - GAP) / 2 : "100%";
+
+  const rows = toRows(visiblePictograms, columns);
+  const usedNames = new Set(phrase.map(nameKey));
+
+  const showTab = (x) =>
+    tabsRef.current?.scrollTo({ x: Math.max(0, x - 60), animated: true });
+
+  // La pestaña elegida queda a la vista aunque se haya abierto desde Tableros
+  useEffect(() => {
+    const x = tabPositions.current[activeBoard.id];
+    if (x !== undefined) showTab(x);
+  }, [activeBoard.id]);
 
   const predict = async (nextPhrase, { log }) => {
     const requestId = ++lastPredictionRequest.current;
-    if (!nextPhrase.length) {
-      setSuggestedIds([]);
-      return;
-    }
+    if (!nextPhrase.length) return;
     const input = phraseText(nextPhrase);
     try {
       const result = await predictPictograms(input, speakerId);
       if (requestId !== lastPredictionRequest.current) return; // llegó tarde: ya hay una frase más reciente
       if (!result?.predictions) return;
-      setSuggestedIds(result.predictions);
+      setPrediction({ input, ids: result.predictions });
       if (log)
         await logSuggestedPictograms(input, result.predictions, speakerId);
     } catch (err) {
-      console.error("Error en predicción de pictogramas:", err);
+      console.warn("Sin predicción de pictogramas:", err?.message);
     }
+  };
+
+  const changePhrase = (next, { log = false } = {}) => {
+    setPhrase(next);
+    setExampleLabel(null);
+    predict(next, { log });
   };
 
   const addPictogram = (pictogram) => {
     const next = [...phrase, pictogram];
-    setPhrase(next);
     if (speakOnTap) speak(next.map((p) => p.name));
     else stop();
-    predict(next, { log: true });
+    changePhrase(next, { log: true });
   };
 
   const removeLast = () => {
-    const next = phrase.slice(0, -1);
     stop();
-    setPhrase(next);
-    predict(next, { log: false });
+    changePhrase(phrase.slice(0, -1));
   };
 
   const clearPhrase = () => {
     stop();
-    setPhrase([]);
-    predict([], { log: false });
+    changePhrase([]);
+  };
+
+  const loadExample = (example) => {
+    stop();
+    changePhrase(example.words.map((name) => byName.get(name)).filter(Boolean));
+    setExampleLabel(example.label);
+    setDialog(null);
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
   };
 
   const playPhrase = async () => {
@@ -194,13 +310,19 @@ export default function SpeakerBoardScreen() {
     }
   };
 
+  const goToPictograms = () =>
+    listRef.current?.scrollToOffset({
+      offset: headerHeight.current,
+      animated: true,
+    });
+
   const selectBoard = (key) => {
     setActiveKey(key);
     setDialog(null);
     // Si ya se había bajado, vuelve al principio de los pictogramas sin perder las pestañas
-    if (scrollOffset.current > suggestionsHeight.current) {
+    if (scrollOffset.current > headerHeight.current) {
       listRef.current?.scrollToOffset({
-        offset: suggestionsHeight.current,
+        offset: headerHeight.current,
         animated: false,
       });
     }
@@ -222,14 +344,6 @@ export default function SpeakerBoardScreen() {
     router.replace("/account-selection?change=1");
   };
 
-  const handleNav = (key) => {
-    if (key === "pictograms") {
-      listRef.current?.scrollToOffset({ offset: 0, animated: true });
-    } else {
-      setDialog(key);
-    }
-  };
-
   if (!speakerId) {
     return (
       <EmptyState
@@ -246,75 +360,211 @@ export default function SpeakerBoardScreen() {
     );
   }
 
-  if (loading && !pictograms.length) {
+  if (!gridsLoaded || (loading && !pictograms.length)) {
     return <Loading label="Cargando pictogramas…" />;
   }
 
-  const boardOptions = [
-    { key: ALL, name: "Todos" },
-    ...grids.map((grid) => ({ key: grid.id, name: grid.name })),
-  ];
-  const canEditActive = activeGrid && !activeGrid.isGlobal;
-  const landscape = width > height;
-  const compact = height < 480; // teléfono en horizontal: deja sitio a los pictogramas
+  const preview = exampleLabel ?? displayName(phraseText(phrase));
+  const canEditActive = activeGrid && !isGeneral(activeGrid);
 
-  const actions = (
-    <View style={styles.actions}>
-      <IconButton
-        icon="backspace"
-        label="Borrar último pictograma"
-        size={52}
-        disabled={!phrase.length}
-        onPress={removeLast}
-      />
-      <IconButton
-        icon="trash"
-        label="Limpiar toda la frase"
-        size={52}
-        disabled={!phrase.length}
-        onPress={clearPhrase}
-      />
-      <IconButton
-        primary
-        icon={speaking ? "stop" : "sound"}
-        label={speaking ? "Detener la lectura" : "Reproducir la frase"}
-        size={52}
-        disabled={!phrase.length}
-        onPress={playPhrase}
-      />
+  const pageHeader = (
+    <View
+      onLayout={(event) => {
+        headerHeight.current = event.nativeEvent.layout.height;
+      }}
+    >
+      <View style={[styles.header, { paddingHorizontal: padding }]}>
+        <View style={styles.headerStart}>
+          <Brand />
+          <Button
+            icon="home"
+            label="Volver al inicio"
+            onPress={() => router.dismissTo("/")}
+          />
+        </View>
+        <Text
+          accessibilityRole="header"
+          accessibilityLabel={`Tablero actual: ${activeBoard.name}`}
+          style={styles.boardName}
+        >
+          {activeBoard.name}
+        </Text>
+      </View>
+
+      <View style={{ paddingHorizontal: padding, paddingTop: 10 }}>
+        <View style={[styles.card, { padding: 12 }]}>
+          <View style={styles.composerHeader}>
+            <View style={styles.composerTitleRow}>
+              <Icon name="logo" size={21} color={palette.primary} />
+              <Text accessibilityRole="header" style={styles.composerTitle}>
+                Mi frase
+              </Text>
+            </View>
+            <Text accessibilityLiveRegion="polite" style={styles.preview}>
+              {preview}
+            </Text>
+            <Button
+              icon="boards"
+              label="Ejemplos"
+              onPress={() => setDialog("examples")}
+            />
+          </View>
+          <View style={wide ? styles.composerWide : { gap: 8 }}>
+            <ScrollView
+              ref={trayRef}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              onContentSizeChange={() =>
+                trayRef.current?.scrollToEnd({ animated: true })
+              }
+              style={[
+                styles.tray,
+                // Sin "flex: 1": en iPad y Android el flexGrow de tray lo anula y la bandeja queda sin ancho
+                wide && { flexGrow: 1, flexBasis: 0 },
+              ]}
+              contentContainerStyle={styles.trayContent}
+            >
+              {phrase.map((pictogram, index) => (
+                <PictogramItem
+                  key={`${index}-${pictogram.id}`}
+                  pictogram={pictogram}
+                  size={80}
+                  variant="compact"
+                  highlighted={speaking && wordIndex === index}
+                />
+              ))}
+              {phrase.length ? null : (
+                <Text style={styles.trayEmpty}>Tu frase está vacía.</Text>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Agregar: ir a los pictogramas disponibles"
+                onPress={goToPictograms}
+                style={({ pressed }) => [
+                  styles.add,
+                  pressed && { backgroundColor: palette.soft },
+                ]}
+              >
+                <Icon name="plus" size={20} color={palette.link} />
+                <Text style={styles.addText}>Agregar</Text>
+              </Pressable>
+            </ScrollView>
+            <View style={[styles.actions, wide && { alignSelf: "center" }]}>
+              <PhraseButton
+                icon="backspace"
+                label="Borrar último pictograma"
+                disabled={!phrase.length}
+                onPress={removeLast}
+              />
+              <PhraseButton
+                icon="trash"
+                label="Limpiar toda la frase"
+                disabled={!phrase.length}
+                onPress={clearPhrase}
+              />
+              <PhraseButton
+                primary
+                icon={speaking ? "stop" : "sound"}
+                label={speaking ? "Detener la lectura" : "Reproducir la frase"}
+                disabled={!phrase.length}
+                onPress={playPhrase}
+              />
+            </View>
+          </View>
+          {speechError ? (
+            <View style={{ marginTop: 8 }}>
+              <Message>{speechError}</Message>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={[styles.card, styles.suggestions]}>
+          <Text accessibilityRole="header" style={styles.suggestionsTitle}>
+            Sugerencias
+          </Text>
+          <View style={styles.suggestionsGrid}>
+            {suggestions.map((pictogram, slot) => (
+              <PictogramItem
+                key={slot}
+                pictogram={pictogram}
+                size={suggestionSize}
+                variant="compact"
+                accessibilityLabel={`Sugerencia: agregar ${pictogram.name}`}
+                onPress={() => addPictogram(pictogram)}
+              />
+            ))}
+          </View>
+        </View>
+      </View>
+      <View style={{ height: 12 }} />
     </View>
   );
+
+  const tabButtons = tabs.map((option) => {
+    const selected = option === activeBoard;
+    return (
+      <Pressable
+        key={option.id}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        onLayout={(event) => {
+          const { x } = event.nativeEvent.layout;
+          tabPositions.current[option.id] = x;
+          if (selected) showTab(x); // recién añadida: aún no se conocía su posición
+        }}
+        onPress={() => selectBoard(option.id)}
+        style={({ pressed }) => [
+          styles.tab,
+          { paddingHorizontal: width >= 640 ? 12 : 10 },
+          pressed && { backgroundColor: palette.soft },
+          selected && styles.tabSelected,
+        ]}
+      >
+        <Text style={[styles.tabText, selected && { color: "#fff" }]}>
+          {option.name}
+        </Text>
+      </Pressable>
+    );
+  });
 
   const renderItem = ({ item }) => {
     if (item.type === "tabs") {
       return (
         <View style={styles.tabs}>
-          <ScrollView
-            horizontal
-            keyboardShouldPersistTaps="handled"
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.tabsContent}
-          >
-            {boardOptions.map((option) => (
-              <Chip
-                key={option.key}
-                label={option.name}
-                selected={(activeGrid?.id ?? ALL) === option.key}
-                onPress={() => selectBoard(option.key)}
-              />
-            ))}
-          </ScrollView>
+          {wrapTabs ? (
+            <View
+              style={[
+                styles.tabsContent,
+                { flexWrap: "wrap", paddingHorizontal: padding },
+              ]}
+            >
+              {tabButtons}
+            </View>
+          ) : (
+            <ScrollView
+              ref={tabsRef}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={[
+                styles.tabsContent,
+                { paddingHorizontal: padding },
+              ]}
+            >
+              {tabButtons}
+            </ScrollView>
+          )}
         </View>
       );
     }
     return (
-      <View style={styles.row}>
+      <View style={[styles.row, { paddingHorizontal: padding }]}>
         {item.items.map((pictogram) => (
           <PictogramItem
             key={pictogram.id}
             pictogram={pictogram}
             size={itemSize}
-            checked={usedNames.has(pictogram.name)}
+            large={largePictograms}
+            checked={usedNames.has(nameKey(pictogram))}
             accessibilityLabel={`Agregar ${pictogram.name}`}
             onPress={() => addPictogram(pictogram)}
           />
@@ -327,139 +577,33 @@ export default function SpeakerBoardScreen() {
     <View
       style={[
         styles.screen,
-        { paddingLeft: insets.left, paddingRight: insets.right },
+        {
+          paddingTop: insets.top,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
       ]}
     >
-      <View
-        style={[
-          styles.header,
-          { paddingTop: insets.top + (compact ? 2 : 6) },
-          compact && { paddingBottom: 2 },
-        ]}
-      >
-        <IconButton
-          icon="home"
-          label="Volver al inicio"
-          size={44}
-          onPress={() => router.replace("/")}
-        />
-        <Text
-          accessibilityRole="header"
-          accessibilityLabel={`Tablero actual: ${activeName}`}
-          numberOfLines={1}
-          style={styles.boardName}
-        >
-          {activeName}
-        </Text>
-        <Text numberOfLines={1} style={styles.person}>
-          {selectedSpeaker.username}
-        </Text>
-      </View>
-
-      <View style={[styles.composer, compact && styles.composerCompact]}>
-        {compact ? null : (
-          <View style={styles.composerHeader}>
-            <Icon name="logo" size={21} color={palette.primary} />
-            <Text accessibilityRole="header" style={styles.composerTitle}>
-              Mi frase
-            </Text>
-            <Text
-              numberOfLines={1}
-              accessibilityLiveRegion="polite"
-              style={styles.preview}
-            >
-              {phraseText(phrase)}
-            </Text>
-          </View>
-        )}
-        <View style={landscape ? styles.composerWide : { gap: 8 }}>
-          <ScrollView
-            ref={trayRef}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            onContentSizeChange={() =>
-              trayRef.current?.scrollToEnd({ animated: true })
-            }
-            style={[
-              styles.tray,
-              landscape && { flex: 1 },
-              compact && { minHeight: 80 },
-            ]}
-            contentContainerStyle={styles.trayContent}
-          >
-            {phrase.length ? (
-              phrase.map((pictogram, index) => (
-                <PictogramItem
-                  key={`${index}-${pictogram.id}`}
-                  pictogram={pictogram}
-                  size={compact ? 60 : 76}
-                  highlighted={speaking && wordIndex === index}
-                />
-              ))
-            ) : (
-              <Text style={styles.trayEmpty}>
-                Toca un pictograma para empezar tu frase.
-              </Text>
-            )}
-          </ScrollView>
-          {actions}
-        </View>
-        <Message>{speechError}</Message>
-      </View>
-
       <FlatList
         ref={listRef}
         data={[{ type: "tabs", key: "tabs" }, ...rows]}
         keyExtractor={(item) => item.key}
         renderItem={renderItem}
-        extraData={[phrase, activeKey, grids, itemSize]}
-        stickyHeaderIndices={[1]} // 0 son las sugerencias, 1 las pestañas
+        extraData={[phrase, activeBoard, grids, itemSize]}
+        stickyHeaderIndices={[1]} // 0 es la cabecera con la frase, 1 las pestañas
         onScroll={(event) => {
           scrollOffset.current = event.nativeEvent.contentOffset.y;
         }}
         scrollEventThrottle={32}
-        contentContainerStyle={{ paddingBottom: 16 }}
-        ListHeaderComponent={
-          <View
-            onLayout={(event) => {
-              suggestionsHeight.current = event.nativeEvent.layout.height;
-            }}
-            style={styles.suggestionsWrap}
-          >
-            <View style={styles.suggestions}>
-              <Text accessibilityRole="header" style={styles.suggestionsTitle}>
-                Sugerencias
-              </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.suggestionsContent}
-              >
-                {suggestions.length ? (
-                  suggestions.map((pictogram) => (
-                    <PictogramItem
-                      key={pictogram.id}
-                      pictogram={pictogram}
-                      size={84}
-                      accessibilityLabel={`Sugerencia: agregar ${pictogram.name}`}
-                      onPress={() => addPictogram(pictogram)}
-                    />
-                  ))
-                ) : (
-                  <Text style={styles.trayEmpty}>
-                    Aparecerán aquí al formar tu frase.
-                  </Text>
-                )}
-              </ScrollView>
-            </View>
-          </View>
-        }
+        style={{ backgroundColor: palette.background }}
+        contentContainerStyle={{ paddingBottom: 24 - GAP }}
+        ListHeaderComponent={pageHeader}
         ListFooterComponent={
           visiblePictograms.length ? null : (
             <View style={styles.empty}>
               <Text style={[text.muted, { textAlign: "center" }]}>
                 {activeGrid
-                  ? "Este tablero está vacío. Usa Crear para añadirle pictogramas."
+                  ? "Este tablero está vacío. Usa Crear para editarlo o añadir un pictograma."
                   : "No pudimos cargar los pictogramas. Revisa la conexión."}
               </Text>
               {activeGrid ? null : (
@@ -473,8 +617,10 @@ export default function SpeakerBoardScreen() {
       <View
         style={[
           styles.nav,
-          compact && { paddingTop: 2 },
-          { paddingBottom: insets.bottom + (compact ? 2 : 6) },
+          width >= 640
+            ? { gap: 12, paddingHorizontal: padding }
+            : { gap: 4, paddingHorizontal: 8 },
+          { paddingBottom: Math.max(8, insets.bottom) },
         ]}
       >
         {navItems.map((item) => {
@@ -485,22 +631,23 @@ export default function SpeakerBoardScreen() {
               accessibilityRole="button"
               accessibilityLabel={item.label}
               accessibilityState={{ selected: current }}
-              onPress={() => handleNav(item.key)}
+              onPress={() => (current ? goToPictograms() : setDialog(item.key))}
               style={({ pressed }) => [
                 styles.navItem,
-                compact && styles.navItemCompact,
+                { flexGrow: width >= 640 ? 1 : item.share },
                 (current || pressed) && { backgroundColor: palette.soft },
               ]}
             >
               <Icon
                 name={item.icon}
+                size={21}
                 color={current ? palette.softText : "#504762"}
               />
               <Text
                 numberOfLines={1}
                 style={[
                   styles.navText,
-                  width < 360 && { fontSize: 11 },
+                  width < 360 && { fontSize: 12 },
                   current && { color: palette.softText },
                 ]}
               >
@@ -525,45 +672,70 @@ export default function SpeakerBoardScreen() {
             <Button label="Reintentar" onPress={() => loadBoards(() => true)} />
           </>
         ) : null}
-        {boardOptions.map((option) => {
-          const selected = (activeGrid?.id ?? ALL) === option.key;
-          return (
-            <Button
-              key={option.key}
-              variant={selected ? "primary" : "secondary"}
-              icon={selected ? "check" : "boards"}
-              label={option.name}
-              onPress={() => selectBoard(option.key)}
-              style={{ justifyContent: "flex-start" }}
-            />
-          );
-        })}
+        <View style={styles.dialogGrid}>
+          {boardOptions.map((option) => {
+            const selected = option === activeBoard;
+            return (
+              <Button
+                key={option.id}
+                variant={selected ? "primary" : "secondary"}
+                icon={selected ? "check" : "boards"}
+                label={option.name}
+                onPress={() => selectBoard(option.id)}
+                style={{ width: dialogColumn, justifyContent: "flex-start" }}
+              />
+            );
+          })}
+        </View>
       </Dialog>
+
+      <ExamplesDialog
+        visible={dialog === "examples"}
+        byName={byName}
+        onClose={() => setDialog(null)}
+        onSelect={loadExample}
+      />
 
       <Dialog
         title="Crear y personalizar"
         visible={dialog === "create"}
         onClose={() => setDialog(null)}
       >
-        <Button
-          variant="primary"
-          icon="plus"
-          label="Crear tablero"
-          onPress={() => openFromDialog("/create-grid")}
-        />
-        <Button
-          variant="primary"
-          icon="plus"
-          label="Crear pictograma"
-          onPress={() => openFromDialog("/create-pictogram")}
-        />
-        {canEditActive ? (
+        <View style={styles.dialogGrid}>
           <Button
-            icon="edit"
-            label={`Editar ${activeGrid.name}`}
-            onPress={editActiveBoard}
+            variant="primary"
+            icon="plus"
+            label="Crear tablero"
+            onPress={() => openFromDialog("/create-grid")}
+            style={{ width: dialogColumn }}
           />
-        ) : null}
+          <Button
+            variant="primary"
+            icon="plus"
+            label="Crear pictograma"
+            onPress={() => openFromDialog("/create-pictogram")}
+            style={{ width: dialogColumn }}
+          />
+          <Button
+            icon="boards"
+            label="Editar tablero actual"
+            disabled={!canEditActive}
+            onPress={editActiveBoard}
+            style={{ width: dialogColumn }}
+          />
+          <Button
+            icon="grid"
+            label="Mis pictogramas"
+            onPress={() => openFromDialog("/my-pictograms")}
+            style={{ width: dialogColumn }}
+          />
+        </View>
+        {canEditActive ? null : (
+          <Text style={text.muted}>
+            «{activeBoard.name}» viene con la aplicación y no se puede editar.
+            Crea un tablero propio para personalizarlo.
+          </Text>
+        )}
       </Dialog>
 
       <Dialog
@@ -587,53 +759,62 @@ export default function SpeakerBoardScreen() {
   );
 }
 
+const cardShadow = "0 3px 12px #3527550a";
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: palette.background },
+  // Blanco para que la zona de la hora y la batería continúe la cabecera
+  screen: { flex: 1, backgroundColor: palette.surface },
   header: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: PADDING,
-    paddingBottom: 6,
+    justifyContent: "space-between",
+    columnGap: 20,
+    rowGap: 4,
+    paddingVertical: 8,
     backgroundColor: palette.surface,
     borderBottomWidth: 1,
-    borderBottomColor: palette.border,
+    borderBottomColor: "#e6e1ee",
+  },
+  headerStart: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 16,
+    rowGap: 8,
   },
   boardName: {
-    flex: 1,
+    flexShrink: 1,
     fontSize: 20,
+    lineHeight: 25,
     fontWeight: "800",
-    letterSpacing: -0.4,
     color: palette.text,
   },
-  person: {
-    maxWidth: "35%",
-    fontSize: 14,
-    fontWeight: "600",
-    color: palette.textMuted,
-  },
-  composer: {
-    gap: 8,
-    marginHorizontal: PADDING,
-    marginTop: 10,
-    padding: 10,
+  card: {
     borderRadius: 20,
     borderWidth: 1,
     borderColor: palette.border,
     backgroundColor: palette.surface,
+    boxShadow: cardShadow,
   },
-  composerCompact: { marginTop: 6, padding: 6 },
-  composerHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
+  composerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 8,
+  },
+  composerTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   composerTitle: { fontSize: 16, fontWeight: "800", color: palette.text },
-  composerWide: { flexDirection: "row", alignItems: "center", gap: 10 },
+  composerWide: { flexDirection: "row", alignItems: "center", gap: 8 },
   preview: {
     flex: 1,
     fontSize: 14,
+    lineHeight: 20,
     fontWeight: "500",
     color: palette.textMuted,
   },
   tray: {
-    minHeight: 104,
+    minHeight: 94,
     flexGrow: 0,
     borderRadius: 12,
     borderWidth: 1,
@@ -648,70 +829,100 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   trayEmpty: {
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     fontSize: 14,
     fontWeight: "500",
     color: palette.textMuted,
   },
-  actions: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    gap: 12,
-  },
-  suggestionsWrap: { paddingHorizontal: PADDING, paddingTop: 10 },
-  suggestions: {
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: palette.border,
+  add: {
+    width: 80,
+    height: 80,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderStyle: "dashed",
+    borderColor: palette.dashed,
     backgroundColor: palette.surface,
   },
+  addText: { fontSize: 14, fontWeight: "700", color: palette.link },
+  actions: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: palette.border,
+    backgroundColor: palette.tray,
+  },
+  phraseButton: {
+    width: 56,
+    height: 56,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: palette.fieldBorder,
+    backgroundColor: palette.surface,
+  },
+  phraseButtonPrimary: {
+    borderColor: palette.primary,
+    backgroundColor: palette.primary,
+  },
+  suggestions: { marginTop: 10, paddingHorizontal: 12, paddingVertical: 8 },
   suggestionsTitle: {
     marginBottom: 6,
-    paddingHorizontal: 12,
-    fontSize: 17,
+    fontSize: 18.4,
+    lineHeight: 28,
     fontWeight: "800",
+    letterSpacing: -0.4,
     color: palette.text,
   },
-  suggestionsContent: {
-    minHeight: 94,
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-  },
-  tabs: { backgroundColor: palette.background },
-  tabsContent: {
-    gap: 8,
-    paddingHorizontal: PADDING,
+  suggestionsGrid: { flexDirection: "row", flexWrap: "wrap", gap: GAP },
+  tabs: { paddingBottom: 8, backgroundColor: palette.background },
+  tabsContent: { flexDirection: "row", gap: 8, paddingVertical: 6 },
+  tab: {
+    minHeight: 44,
+    justifyContent: "center",
     paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#e2ddeb",
+    backgroundColor: palette.surface,
   },
+  tabSelected: {
+    borderColor: palette.primary,
+    backgroundColor: palette.primary,
+  },
+  tabText: { fontSize: 14, fontWeight: "700", color: "#493f5e" },
   row: {
     flexDirection: "row",
     alignItems: "stretch",
     gap: GAP,
-    paddingHorizontal: PADDING,
     paddingBottom: GAP,
   },
   empty: { alignItems: "center", gap: 12, padding: 24 },
   nav: {
     flexDirection: "row",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingTop: 6,
+    paddingTop: 8,
     backgroundColor: palette.surface,
     borderTopWidth: 1,
-    borderTopColor: palette.border,
+    borderTopColor: "#e4deee",
   },
   navItem: {
-    flex: 1,
-    minHeight: 54,
+    flexBasis: 0,
+    minHeight: 56,
     alignItems: "center",
     justifyContent: "center",
     gap: 2,
+    paddingVertical: 4,
     borderRadius: 12,
   },
-  navItemCompact: { minHeight: 44, flexDirection: "row", gap: 8 },
-  navText: { fontSize: 13, fontWeight: "700", color: "#504762" },
+  navText: { fontSize: 14, fontWeight: "700", color: "#504762" },
+  dialogGrid: { flexDirection: "row", flexWrap: "wrap", gap: GAP },
   profileRow: {
     flexDirection: "row",
     flexWrap: "wrap",

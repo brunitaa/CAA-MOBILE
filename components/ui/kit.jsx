@@ -442,7 +442,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.disabled,
     borderColor: palette.border,
   },
-  buttonText: { fontSize: 15, fontWeight: "700", flexShrink: 1 },
+  buttonText: { fontSize: 14, fontWeight: "700", flexShrink: 1 },
   iconButton: {
     alignItems: "center",
     justifyContent: "center",
@@ -569,7 +569,7 @@ const styles = StyleSheet.create({
   },
   dialog: {
     width: "100%",
-    maxWidth: 560,
+    maxWidth: 704,
     maxHeight: "100%",
     borderRadius: 24,
     overflow: "hidden",

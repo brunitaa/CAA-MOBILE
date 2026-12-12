@@ -14,7 +14,7 @@ export default function EditGridScreen() {
           <Button
             variant="primary"
             label="Ver tableros"
-            onPress={() => router.replace("/caregiver/grids")}
+            onPress={() => router.dismissTo("/caregiver/grids")}
           />
         </EmptyState>
       </Screen>

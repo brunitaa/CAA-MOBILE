@@ -22,7 +22,7 @@ export default function CaregiverProfile() {
 
   const handleLogout = async () => {
     await logout();
-    router.replace("/");
+    router.dismissTo("/");
   };
 
   return (

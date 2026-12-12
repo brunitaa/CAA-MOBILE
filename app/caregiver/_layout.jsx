@@ -2,6 +2,7 @@ import { Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Icon from "../../components/ui/icon";
 import { palette } from "../../constants/theme";
+import { useRequireSession } from "../../hooks/use-require-session";
 
 const tabs = [
   { name: "pictograms", title: "Pictogramas", icon: "grid" },
@@ -13,6 +14,7 @@ const tabs = [
 
 export default function CaregiverLayout() {
   const insets = useSafeAreaInsets();
+  useRequireSession();
 
   return (
     <Tabs

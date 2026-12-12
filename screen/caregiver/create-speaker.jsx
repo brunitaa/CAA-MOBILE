@@ -31,7 +31,7 @@ export default function CreateSpeakerScreen() {
   const goBack = () =>
     router.canGoBack()
       ? router.back()
-      : router.replace("/caregiver/speaker-selection");
+      : router.dismissTo("/caregiver/speaker-selection");
 
   const handleCreate = async () => {
     const years = Number(age);

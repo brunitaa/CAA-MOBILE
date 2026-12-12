@@ -130,7 +130,7 @@ export default function ForgotPasswordScreen() {
               variant="primary"
               icon="arrow"
               label="Iniciar sesión"
-              onPress={() => router.replace("/login")}
+              onPress={() => router.dismissTo("/login")}
             />
           </>
         ) : null}
