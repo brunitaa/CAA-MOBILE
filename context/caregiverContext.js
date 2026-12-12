@@ -8,6 +8,7 @@ import {
 import {
   getCaregiverToken,
   removeCaregiverToken,
+  removeSpeakerToken,
   saveCaregiverToken,
 } from "../utils/secureStorage";
 
@@ -58,6 +59,7 @@ export const CaregiverProvider = ({ children }) => {
       console.warn("Logout error:", e);
     } finally {
       await removeCaregiverToken();
+      await removeSpeakerToken();
       setUserCaregiver(null);
       setToken(null);
       setSpeakers([]);
